@@ -80,7 +80,8 @@ class GenericRouteRepository(
             }
         }
         if (conditions.isEmpty() && !useJoin) return list(info) // JOIN сам несёт фильтр региона — не выходим
-        val sql = "SELECT $selectClause FROM ${info.tableName}$joinSql WHERE ${conditions.joinToString(" AND ")} ORDER BY ${info.pkColumn} ASC"
+        val whereClause = if (conditions.isEmpty()) "" else " WHERE ${conditions.joinToString(" AND ")}"
+        val sql = "SELECT $selectClause FROM ${info.tableName}$joinSql$whereClause ORDER BY ${info.pkColumn} ASC"
         var spec: DatabaseClient.GenericExecuteSpec = db.sql(sql)
         if (bindRegion || useJoin) spec = spec.bind("regionId", regionId!!)
         if (bindCarrier) spec = spec.bind("carrierId", carrierId!!)

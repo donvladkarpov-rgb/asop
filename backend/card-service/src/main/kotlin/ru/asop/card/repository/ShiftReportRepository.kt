@@ -260,7 +260,7 @@ class ShiftReportRepository(
         if (filter.vehicleId != null) s += " AND b.VEHICLE_ID = :vehicleId"
         if (filter.terminalId != null) s += " AND b.TERMINAL_ID = :terminalId"
         if (filter.driverId != null) s += " AND b.driver_user_id = :driverId"
-        return if (s.isEmpty()) "" else s
+        return if (s.isEmpty()) "" else "WHERE TRUE$s"
     }
 
     private fun bound(sql: DatabaseClient.GenericExecuteSpec, filter: Filter): DatabaseClient.GenericExecuteSpec {

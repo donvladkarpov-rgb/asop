@@ -9,11 +9,16 @@ export function GlobalFilterPanel() {
   const { regionId, carrierId, cardsDistributorId, setRegionId, setCarrierId, setCardsDistributorId } = useGlobalFilter();
   const { data: regions } = useQuery({ queryKey: ['regions'], queryFn: getRegions });
   const { data: carriers } = useQuery({ queryKey: ['carriers'], queryFn: () => getCarriers() });
-  const { data: distributors } = useQuery({ queryKey: ['cardsDistributors'], queryFn: getCardsDistributors });
+  const { data: distributors } = useQuery({ queryKey: ['cardsDistributors'], queryFn: () => getCardsDistributors() });
 
   const filteredCarriers = useMemo(() =>
     regionId ? (carriers || []).filter((c) => c.regionId === regionId) : (carriers || []),
     [carriers, regionId],
+  );
+
+  const filteredDistributors = useMemo(() =>
+    regionId ? (distributors || []).filter((d) => d.regionId === regionId) : (distributors || []),
+    [distributors, regionId],
   );
 
   return (
@@ -41,7 +46,7 @@ export function GlobalFilterPanel() {
         <label className="filter-label">Дистрибьютор карт
           <select value={cardsDistributorId} onChange={(e) => setCardsDistributorId(e.target.value)}>
             <option value="">Все дистрибьюторы</option>
-            {distributors?.map((d) => (
+            {filteredDistributors.map((d) => (
               <option key={d.id} value={d.id}>{d.distributorName}</option>
             ))}
           </select>

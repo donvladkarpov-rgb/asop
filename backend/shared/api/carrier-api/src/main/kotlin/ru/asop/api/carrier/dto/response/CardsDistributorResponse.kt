@@ -12,6 +12,8 @@ data class CardsDistributorResponse(
     val contactPhone: String?,
     val contactEmail: String?,
     val isActive: Boolean,
+    val regionId: UUID,
+    val organizerId: UUID?,
     val createdAt: Instant,
     val updatedAt: Instant,
     val contracts: List<ContractResponse> = emptyList()

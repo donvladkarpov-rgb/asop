@@ -24,8 +24,15 @@ class ExceptionHandler {
     }
 
     @ExceptionHandler(DataIntegrityViolationException::class)
-    fun handleDataIntegrityViolation(e: DataIntegrityViolationException): ResponseEntity<String> {
-        log.warn("Data integrity violation: {}", e.mostSpecificCause.message)
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.mostSpecificCause.message)
+    fun handleDataIntegrityViolation(e: DataIntegrityViolationException): ResponseEntity<Map<String, String>> {
+        val msg = e.mostSpecificCause?.message ?: e.message ?: "integrity violation"
+        val friendly = when {
+            msg.contains("uq_cards_distributors_inn") ->
+                "Дистрибьютор с таким ИНН в этом регионе уже существует"
+            else -> msg
+        }
+        log.warn("Data integrity violation: {}", msg)
+        val status = if (msg.contains("uq_cards_distributors_inn")) HttpStatus.CONFLICT else HttpStatus.BAD_REQUEST
+        return ResponseEntity.status(status).body(mapOf("error" to friendly))
     }
 }

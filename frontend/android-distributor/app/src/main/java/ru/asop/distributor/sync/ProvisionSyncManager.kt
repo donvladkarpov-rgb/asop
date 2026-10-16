@@ -52,16 +52,20 @@ class ProvisionSyncManager(
     suspend fun registerAndSync(): Result {
         try {
             val serial = getAndroidId().ifBlank { return Result.Fail("ANDROID_ID пуст") }
+            val distributorId = store.selectedCardsDistributorId()
+            if (distributorId.isNullOrBlank()) {
+                return Result.Fail("Не выбран дистрибьютор — выберите регион и дистрибьютора")
+            }
             store.setSerial(serial)
-            provision(serial)
-            return registerAndPull(serial)
+            provision(serial, distributorId)
+            return registerAndPull(serial, distributorId)
         } catch (e: Exception) {
             Log.w(TAG, "registerAndSync error: ${e.message}")
             return Result.Fail(e.message ?: "Unknown error")
         }
     }
 
-    private suspend fun provision(serial: String) {
+    private suspend fun provision(serial: String, distributorId: String) {
         if (certManager.hasCertificate()) return
         if (!certManager.hasKeyPair()) certManager.generateKeyPair()
 
@@ -71,7 +75,7 @@ class ProvisionSyncManager(
                 terminalNumber = serial.takeLast(6),
                 terminalModel = "Feitian F20",
                 distributor = true,
-                cardsDistributorId = BuildConfig.DISTRIBUTOR_CARDS_DISTRIBUTOR_ID.ifBlank { null },
+                cardsDistributorId = distributorId,
                 paymentProviderId = BuildConfig.PAYMENT_PROVIDER_ID.ifBlank { null },
                 publicKeyBase64 = certManager.getPublicKeyBase64()
             )
@@ -110,14 +114,13 @@ class ProvisionSyncManager(
         throw IllegalStateException("cert-sign timeout")
     }
 
-    private suspend fun registerAndPull(serial: String): Result {
+    private suspend fun registerAndPull(serial: String, distributorId: String): Result {
         val reg = syncApi.register(
             DistributorRegisterRequest(
                 terminalSerial = serial,
                 terminalNumber = serial.takeLast(6),
                 terminalModel = "Feitian F20",
-                cardsDistributorId = BuildConfig.DISTRIBUTOR_CARDS_DISTRIBUTOR_ID
-                    .ifBlank { null },
+                cardsDistributorId = distributorId,
                 paymentProviderId = BuildConfig.PAYMENT_PROVIDER_ID
             )
         )
@@ -158,7 +161,7 @@ class ProvisionSyncManager(
         store.mergeFiscalizers(fiscalizers)
         maxFiscalizersVersion = fiscalizers.map { it.version ?: 0L }.maxOrNull() ?: -1L
 
-        val cardsDistributorId = BuildConfig.DISTRIBUTOR_CARDS_DISTRIBUTOR_ID
+        val cardsDistributorId = distributorId
         if (cardsDistributorId.isNotBlank()) {
             val dfResp = syncApi.distributorFiscalizersDelta(
                 versionSince = store.lastDistributorFiscalizersVersion(),

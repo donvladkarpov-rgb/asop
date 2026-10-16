@@ -36,6 +36,8 @@ class CardsDistributorService(
             contactPhone = request.contactPhone,
             contactEmail = request.contactEmail,
             isActive = request.isActive,
+            regionId = request.regionId,
+            organizerId = request.organizerId,
             createdAt = now,
             updatedAt = now
         )
@@ -45,6 +47,7 @@ class CardsDistributorService(
     fun update(id: UUID, request: CardsDistributorUpdateRequest): Mono<CardsDistributorResponse> {
         return repository.findById(id)
             .flatMap { existing ->
+                val newOrganizerId = if (request.clearOrganizerId) null else (request.organizerId ?: existing.organizerId)
                 val updated = existing.copy(
                     distributorName = request.distributorName ?: existing.distributorName,
                     inn = request.inn ?: existing.inn,
@@ -53,6 +56,8 @@ class CardsDistributorService(
                     contactPhone = request.contactPhone ?: existing.contactPhone,
                     contactEmail = request.contactEmail ?: existing.contactEmail,
                     isActive = request.isActive ?: existing.isActive,
+                    regionId = request.regionId ?: existing.regionId,
+                    organizerId = newOrganizerId,
                     updatedAt = Instant.now()
                 )
                 repository.save(updated).flatMap { it.toResponseWithContracts() }
@@ -60,8 +65,19 @@ class CardsDistributorService(
             .switchIfEmpty(Mono.error(IllegalArgumentException("Cards distributor not found: $id")))
     }
 
-    fun findAll(): Flux<CardsDistributorResponse> =
-        repository.findAll().flatMap { it.toResponseWithContracts() }
+    fun findAll(regionId: UUID? = null, organizerId: UUID? = null): Flux<CardsDistributorResponse> {
+        val extra = mutableListOf<Criteria>()
+        regionId?.let { extra += Criteria.where("region_id").`is`(it) }
+        organizerId?.let { extra += Criteria.where("organizer_id").`is`(it) }
+        val flux = if (extra.isEmpty()) {
+            repository.findAll()
+        } else {
+            template.select(CardsDistributorEntity::class.java)
+                .matching(Query.query(Criteria.from(extra)))
+                .all()
+        }
+        return flux.flatMap { it.toResponseWithContracts() }
+    }
 
     fun getById(id: UUID): Mono<CardsDistributorResponse> =
         repository.findById(id)
@@ -87,6 +103,8 @@ private fun CardsDistributorEntity.toResponse(contracts: List<ContractResponse>)
     contactPhone = contactPhone,
     contactEmail = contactEmail,
     isActive = isActive,
+    regionId = regionId,
+    organizerId = organizerId,
     createdAt = createdAt,
     updatedAt = updatedAt,
     contracts = contracts

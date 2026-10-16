@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 import ru.asop.api.carrier.dto.request.CardsDistributorCreateRequest
@@ -20,7 +21,10 @@ import java.util.UUID
 interface CardsDistributorApi {
 
     @GetMapping
-    fun listCardsDistributors(): Flux<CardsDistributorResponse>
+    fun listCardsDistributors(
+        @RequestParam(required = false) regionId: UUID? = null,
+        @RequestParam(required = false) organizerId: UUID? = null
+    ): Flux<CardsDistributorResponse>
 
     @GetMapping("/{id}")
     fun getCardsDistributor(

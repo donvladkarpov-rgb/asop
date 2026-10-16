@@ -1,6 +1,7 @@
 package ru.asop.carrier.controller
 
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate
+import org.springframework.data.relational.core.query.Criteria
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -22,7 +23,8 @@ class CardsDistributorController(
     private val template: R2dbcEntityTemplate
 ) : CardsDistributorApi {
 
-    override fun listCardsDistributors(): Flux<CardsDistributorResponse> = service.findAll()
+    override fun listCardsDistributors(regionId: UUID?, organizerId: UUID?): Flux<CardsDistributorResponse> =
+        service.findAll(regionId, organizerId)
 
     override fun getCardsDistributor(id: UUID): Mono<ResponseEntity<CardsDistributorResponse>> =
         service.getById(id).map { ResponseEntity.ok(it) }
@@ -40,10 +42,18 @@ class CardsDistributorController(
     fun listDelta(
         @RequestParam(required = false) versionSince: Long?,
         @RequestParam(required = false) includeDeleted: Boolean,
+        @RequestParam(required = false) regionId: UUID?,
         @RequestParam(required = false, defaultValue = "10000") limit: Int
     ): Flux<CardsDistributorEntity> {
+        val extra = mutableListOf<Criteria>()
+        regionId?.let { extra += Criteria.where("region_id").`is`(it) }
+        val query = if (extra.isEmpty()) {
+            DeltaSupport.query(versionSince, includeDeleted, limit)
+        } else {
+            DeltaSupport.query(versionSince, includeDeleted, limit, Criteria.from(extra))
+        }
         return template.select(CardsDistributorEntity::class.java)
-            .matching(DeltaSupport.query(versionSince, includeDeleted, limit))
+            .matching(query)
             .all()
     }
 }

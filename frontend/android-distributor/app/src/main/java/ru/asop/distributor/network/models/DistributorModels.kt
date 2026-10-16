@@ -29,6 +29,20 @@ data class DistributorTerminalResponse(
     val updatedAt: String
 )
 
+/** Регион для выбора при регистрации (admin `/api/v1/regions`, camelCase). */
+data class RegionOption(
+    val id: String,
+    val municipalDivision: String
+)
+
+/** Дистрибьютор, доступный для регистрации (carrier `/api/v1/cards-distributors`, camelCase). */
+data class DistributorOption(
+    val id: String,
+    val distributorName: String,
+    val inn: String,
+    val regionId: String
+)
+
 /** ASOP_KEYS.(KEY_ID, KEY_MATERIAL ciphertext, ..., VERSION). */
 data class AsopKeyRow(
     val keyId: String,

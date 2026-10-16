@@ -125,6 +125,12 @@ class ServerKeyService(
      * Расшифровывает ключ приватным ключом сервера. Отдаёт открытый plaintext (base64).
      */
     fun decryptKey(cipherBase64: String): String {
+        // Dev-режим: seed-данные кладут dev-ключ в открытом виде (не RSA-шифротекст) —
+        // отдаём как есть, иначе RSA-дешифровка открытого ключа упадёт.
+        if (cfg.devModeEnabled && cipherBase64 == cfg.devKeyBase64) {
+            log.warn("DEV MODE: passthrough of fixed ASOP key in decrypt")
+            return cipherBase64
+        }
         val cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
         val spec = OAEPParameterSpec(
             "SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT

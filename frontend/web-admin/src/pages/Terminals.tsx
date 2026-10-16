@@ -98,7 +98,7 @@ function DistributorTerminalsTab() {
   const qc = useQueryClient();
   const { cardsDistributorId: globalDistributorId } = useGlobalFilter();
   const [distributorId, setDistributorId] = useState<string>(globalDistributorId || '');
-  const { data: distributors } = useQuery({ queryKey: ['cards-distributors'], queryFn: getCardsDistributors });
+  const { data: distributors } = useQuery({ queryKey: ['cards-distributors'], queryFn: () => getCardsDistributors() });
   const { data, isLoading, error } = useQuery({
     queryKey: ['distributor-terminals', distributorId],
     queryFn: () => getDistributorTerminals(distributorId || undefined),

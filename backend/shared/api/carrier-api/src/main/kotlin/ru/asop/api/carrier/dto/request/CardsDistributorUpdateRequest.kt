@@ -2,6 +2,7 @@ package ru.asop.api.carrier.dto.request
 
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
+import java.util.UUID
 
 data class CardsDistributorUpdateRequest(
     @field:Size(max = 255, message = "Distributor name must be less than 255 characters")
@@ -22,5 +23,10 @@ data class CardsDistributorUpdateRequest(
     @field:Size(max = 100, message = "Contact email must be less than 100 characters")
     val contactEmail: String? = null,
 
-    val isActive: Boolean? = null
+    val isActive: Boolean? = null,
+
+    val regionId: UUID? = null,
+    val organizerId: UUID? = null,
+    /** true — обнулить ORGANIZER_ID (различить «не передано» от «снять»). */
+    val clearOrganizerId: Boolean = false
 )

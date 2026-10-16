@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getContracts, createContract, updateContract, deleteContract } from '../api/contracts';
 import { getCarriers } from '../api/carriers';
 import { getCardsDistributors } from '../api/cardsDistributors';
+import { getRegions } from '../api/reference';
 import type { Contract } from '../types/reference';
 import { useGlobalFilter } from '../contexts/GlobalFilterContext';
 
@@ -11,7 +12,8 @@ export function ContractsPage() {
   const { carrierId: globalCarrierId, cardsDistributorId: globalDistributorId, regionId: globalRegionId } = useGlobalFilter();
   const { data, isLoading, error } = useQuery({ queryKey: ['contracts', globalCarrierId, globalDistributorId], queryFn: () => getContracts({ carrierId: globalCarrierId || undefined, cardsDistributorId: globalDistributorId || undefined }) });
   const { data: carriers } = useQuery({ queryKey: ['carriers', globalRegionId], queryFn: () => getCarriers(globalRegionId || undefined) });
-  const { data: distributors } = useQuery({ queryKey: ['cards-distributors'], queryFn: getCardsDistributors });
+  const { data: distributors } = useQuery({ queryKey: ['cards-distributors'], queryFn: () => getCardsDistributors() });
+  const { data: regions } = useQuery({ queryKey: ['regions'], queryFn: getRegions });
   const [edit, setEdit] = useState<Partial<Contract> | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState('');
@@ -46,6 +48,7 @@ export function ContractsPage() {
             initial={edit}
             carriers={carriers || []}
             distributors={distributors || []}
+            regionName={(id) => regions?.find((r) => r.id === id)?.municipalDivision || '—'}
             onSave={(d) => {
               if (d.carrierId && d.cardsDistributorId) {
                 setFormError('Можно заполнить только одно поле: либо Carrier, либо Distributor');
@@ -98,10 +101,11 @@ export function ContractsPage() {
   );
 }
 
-function ContractForm({ initial, carriers, distributors, onSave, onCancel }: {
+function ContractForm({ initial, carriers, distributors, regionName, onSave, onCancel }: {
   initial?: Partial<Contract> | null;
   carriers: { id: string; carrierName: string }[];
-  distributors: { id: string; distributorName: string }[];
+  distributors: { id: string; distributorName: string; regionId: string }[];
+  regionName: (id: string) => string;
   onSave: (d: Partial<Contract>) => void;
   onCancel: () => void;
 }) {
@@ -131,7 +135,7 @@ function ContractForm({ initial, carriers, distributors, onSave, onCancel }: {
           <label>Дистрибьютор
             <select value={form.cardsDistributorId || ''} onChange={(e) => setForm({ ...form, cardsDistributorId: e.target.value || undefined })}>
               <option value="">Выберите...</option>
-              {distributors.map((d) => <option key={d.id} value={d.id}>{d.distributorName}</option>)}
+              {distributors.map((d) => <option key={d.id} value={d.id}>{d.distributorName} — {regionName(d.regionId)}</option>)}
             </select>
           </label>
         ) : null}

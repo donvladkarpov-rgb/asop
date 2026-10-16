@@ -9,7 +9,7 @@ export function UserDistributorsPage() {
   const { cardsDistributorId: globalDistributorId } = useGlobalFilter();
   const { data, isLoading, error } = useQuery({ queryKey: ['user-distributors', globalDistributorId], queryFn: () => getUserDistributors({ cardsDistributorId: globalDistributorId || undefined }) });
   const { data: users } = useQuery({ queryKey: ['admin-users', '', '', globalDistributorId], queryFn: () => getAdminUsers({ cardsDistributorId: globalDistributorId || undefined }) });
-  const { data: distributors } = useQuery({ queryKey: ['cards-distributors'], queryFn: getCardsDistributors });
+  const { data: distributors } = useQuery({ queryKey: ['cards-distributors'], queryFn: () => getCardsDistributors() });
   const [formError, setFormError] = useState<string | null>(null);
   const [userId, setUserId] = useState('');
   const [distributorId, setDistributorId] = useState('');

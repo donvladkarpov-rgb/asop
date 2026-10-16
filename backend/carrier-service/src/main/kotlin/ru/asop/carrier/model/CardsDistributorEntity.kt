@@ -15,6 +15,8 @@ data class CardsDistributorEntity(
     val contactPhone: String? = null,
     val contactEmail: String? = null,
     val isActive: Boolean = true,
+    val regionId: UUID,
+    val organizerId: UUID? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,

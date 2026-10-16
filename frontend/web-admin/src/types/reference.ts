@@ -110,6 +110,8 @@ export interface CardsDistributor {
   contactPhone?: string;
   contactEmail?: string;
   isActive: boolean;
+  regionId: string;
+  organizerId?: string | null;
   createdAt: string;
   updatedAt: string;
   contracts?: Contract[];

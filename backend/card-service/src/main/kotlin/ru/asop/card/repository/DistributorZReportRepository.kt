@@ -26,6 +26,10 @@ class DistributorZReportRepository(
         val dateFrom: LocalDate,
         val dateTo: LocalDate,
         val cardsDistributorId: UUID? = null,
+        /** Регион работы дистрибьютора (ASOP_CARDS_DISTRIBUTORS.REGION_ID). */
+        val regionId: UUID? = null,
+        /** Организатор перевозок дистрибьютора (ASOP_CARDS_DISTRIBUTORS.ORGANIZER_ID). */
+        val organizerId: UUID? = null,
         /** null | "CASH" | "BANK" — способ оплаты (по acqReference). */
         val paymentMethod: String? = null,
         /** null | конкретный STATUS чека (PENDING/CONFIRMED/RETRY/…). */
@@ -119,6 +123,8 @@ class DistributorZReportRepository(
     private fun conditions(filter: Filter): String {
         var s = ""
         if (filter.cardsDistributorId != null) s += " AND fr.CARDS_DISTRIBUTOR_ID = :cardsDistributorId"
+        if (filter.regionId != null) s += " AND fr.CARDS_DISTRIBUTOR_ID IN (SELECT CARDS_DISTRIBUTOR_ID FROM ASOP_CARDS_DISTRIBUTORS WHERE REGION_ID = :regionId)"
+        if (filter.organizerId != null) s += " AND fr.CARDS_DISTRIBUTOR_ID IN (SELECT CARDS_DISTRIBUTOR_ID FROM ASOP_CARDS_DISTRIBUTORS WHERE ORGANIZER_ID = :organizerId)"
         when (filter.paymentMethod) {
             "CASH" -> s += " AND fr.ACQ_REFERENCE IS NULL"
             "BANK" -> s += " AND fr.ACQ_REFERENCE IS NOT NULL"
@@ -130,6 +136,8 @@ class DistributorZReportRepository(
     private fun bound(sql: DatabaseClient.GenericExecuteSpec, filter: Filter): DatabaseClient.GenericExecuteSpec {
         var s = sql.bind("dateFrom", filter.dateFrom).bind("dateTo", filter.dateTo)
         filter.cardsDistributorId?.let { s = s.bind("cardsDistributorId", it) }
+        filter.regionId?.let { s = s.bind("regionId", it) }
+        filter.organizerId?.let { s = s.bind("organizerId", it) }
         filter.status?.let { s = s.bind("status", it) }
         return s
     }

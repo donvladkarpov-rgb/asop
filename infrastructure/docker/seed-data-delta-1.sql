@@ -239,7 +239,7 @@ FROM generate_series(1, 30) AS n
 ON CONFLICT (CONTRACT_ID, ROUTE_ID) DO NOTHING;
 
 -- Cards Distributors
-INSERT INTO ASOP_CARDS_DISTRIBUTORS (CARDS_DISTRIBUTOR_ID, DISTRIBUTOR_NAME, INN, KPP, LEGAL_ADDRESS, CONTACT_PHONE, CONTACT_EMAIL, IS_ACTIVE)
+INSERT INTO ASOP_CARDS_DISTRIBUTORS (CARDS_DISTRIBUTOR_ID, DISTRIBUTOR_NAME, INN, KPP, LEGAL_ADDRESS, CONTACT_PHONE, CONTACT_EMAIL, IS_ACTIVE, REGION_ID)
 SELECT
     md5('d1:dist:' || n)::uuid,
     'Дистрибьютор delta-1 #' || n,
@@ -248,7 +248,8 @@ SELECT
     'г. Симферополь, ул. Карт, ' || n,
     '+7-978-000-00-' || lpad((n % 100)::text, 2, '0'),
     'dist' || n || '@example.ru',
-    true
+    true,
+    '00000000-0000-0000-0000-000000000103'
 FROM generate_series(1, 10) AS n
 ON CONFLICT DO NOTHING;
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getCardsDistributors } from '../../api/cardsDistributors';
+import { getRegions, getOrganizers } from '../../api/reference';
 import { getDistributorZReport, type DistributorZReportParams } from '../../api/reports-distributor-z';
 import { DISTRIBUTOR_Z_REPORT_COLUMNS, formatDateTime, formatMoney, type CellKind } from './columns';
 import { downloadDistributorZReportExcelXml } from './excelXml';
@@ -16,11 +17,24 @@ export function DistributorZReportPage() {
   const [dateFrom, setDateFrom] = useState(isoToday());
   const [dateTo, setDateTo] = useState(isoToday());
   const [cardsDistributorId, setCardsDistributorId] = useState('');
+  const [regionId, setRegionId] = useState('');
+  const [organizerId, setOrganizerId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('');
   const [status, setStatus] = useState('');
   const [applied, setApplied] = useState(false);
 
-  const distributorsQuery = useQuery({ queryKey: ['cards-distributors'], queryFn: getCardsDistributors });
+  const distributorsQuery = useQuery({ queryKey: ['cards-distributors'], queryFn: () => getCardsDistributors() });
+  const regionsQuery = useQuery({ queryKey: ['regions'], queryFn: getRegions });
+  const organizersQuery = useQuery({
+    queryKey: ['organizers', regionId],
+    queryFn: () => getOrganizers(regionId || undefined),
+    enabled: !!regionId,
+  });
+
+  const distributors = useMemo(
+    () => (distributorsQuery.data ?? []).filter((d) => !regionId || d.regionId === regionId),
+    [distributorsQuery.data, regionId],
+  );
 
   const params: DistributorZReportParams = useMemo(
     () => ({
@@ -28,12 +42,14 @@ export function DistributorZReportPage() {
       dateTo,
       limit: PAGE_LIMIT,
       cardsDistributorId: cardsDistributorId || undefined,
+      regionId: regionId || undefined,
+      organizerId: organizerId || undefined,
       paymentMethod: paymentMethod || undefined,
       status: status || undefined,
     }),
     // applied — «заморозка» фильтров до нажатия «Построить отчёт»
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dateFrom, dateTo, cardsDistributorId, paymentMethod, status, applied],
+    [dateFrom, dateTo, cardsDistributorId, regionId, organizerId, paymentMethod, status, applied],
   );
 
   const reportQuery = useQuery({
@@ -70,10 +86,31 @@ export function DistributorZReportPage() {
             <input type="date" value={dateTo} min={dateFrom} onChange={(e) => setDateTo(e.target.value)} />
           </label>
           <label className="field">
+            <span className="field-label">Регион</span>
+            <select
+              value={regionId}
+              onChange={(e) => { setRegionId(e.target.value); setOrganizerId(''); setCardsDistributorId(''); }}
+            >
+              <option value="">Все</option>
+              {(regionsQuery.data ?? []).map((r) => (
+                <option key={r.id} value={r.id}>{r.municipalDivision}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">Организатор</span>
+            <select value={organizerId} onChange={(e) => setOrganizerId(e.target.value)} disabled={!regionId}>
+              <option value="">Все</option>
+              {(organizersQuery.data ?? []).map((o) => (
+                <option key={o.id} value={o.id}>{o.organizerName}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
             <span className="field-label">Дистрибьютор</span>
             <select value={cardsDistributorId} onChange={(e) => setCardsDistributorId(e.target.value)}>
               <option value="">Все</option>
-              {(distributorsQuery.data ?? []).map((d) => (
+              {distributors.map((d) => (
                 <option key={d.id} value={d.id}>{d.distributorName}</option>
               ))}
             </select>

@@ -30,6 +30,8 @@ class DistributorZReportController(
         @RequestParam("dateFrom") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) dateFrom: LocalDate,
         @RequestParam("dateTo") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) dateTo: LocalDate,
         @RequestParam("cardsDistributorId", required = false) cardsDistributorId: UUID?,
+        @RequestParam("regionId", required = false) regionId: UUID?,
+        @RequestParam("organizerId", required = false) organizerId: UUID?,
         @RequestParam("paymentMethod", required = false) paymentMethod: String?,
         @RequestParam("status", required = false) status: String?,
         @RequestParam("limit", required = false) limit: Int?,
@@ -42,6 +44,8 @@ class DistributorZReportController(
             dateFrom = dateFrom,
             dateTo = dateTo,
             cardsDistributorId = cardsDistributorId,
+            regionId = regionId,
+            organizerId = organizerId,
             paymentMethod = paymentMethod,
             status = status
         )

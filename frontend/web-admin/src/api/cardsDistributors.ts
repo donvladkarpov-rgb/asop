@@ -1,8 +1,10 @@
 import apiClient from './client';
 import type { CardsDistributor } from '../types/reference';
 
-export const getCardsDistributors = () =>
-  apiClient.get<CardsDistributor[]>('/cards-distributors').then((r) => r.data);
+export const getCardsDistributors = (params?: { regionId?: string; organizerId?: string }) =>
+  apiClient
+    .get<CardsDistributor[]>('/cards-distributors', { params })
+    .then((r) => r.data);
 
 export const getCardsDistributor = (id: string) =>
   apiClient.get<CardsDistributor>(`/cards-distributors/${id}`).then((r) => r.data);

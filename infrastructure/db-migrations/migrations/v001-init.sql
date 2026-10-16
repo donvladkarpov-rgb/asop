@@ -285,15 +285,20 @@ CREATE TABLE ASOP_CARDS_DISTRIBUTORS
     CONTACT_PHONE        VARCHAR(20),
     CONTACT_EMAIL        VARCHAR(100),
     IS_ACTIVE            BOOLEAN      DEFAULT true,
+    REGION_ID            UUID         NOT NULL,
+    ORGANIZER_ID         UUID,
     CREATED_AT           TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
     UPDATED_AT           TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
     DELETED_AT TIMESTAMPTZ,
     VERSION BIGINT,
     CONSTRAINT pk_cards_distributors PRIMARY KEY (CARDS_DISTRIBUTOR_ID),
-    CONSTRAINT uq_cards_distributors_inn UNIQUE (INN)
+    CONSTRAINT uq_cards_distributors_inn UNIQUE (INN, REGION_ID),
+    CONSTRAINT fk_cards_distributors_region FOREIGN KEY (REGION_ID) REFERENCES ASOP_REGIONS (REGION_ID),
+    CONSTRAINT fk_cards_distributors_organizer FOREIGN KEY (ORGANIZER_ID) REFERENCES ASOP_ORGANIZERS (ORGANIZER_ID)
 );
-COMMENT ON TABLE ASOP_CARDS_DISTRIBUTORS IS 'Юрлица-дистрибьюторы карт, которые могут пополнять MIFARE-карты через свои платёжные терминалы.';
+COMMENT ON TABLE ASOP_CARDS_DISTRIBUTORS IS 'Юрлица-дистрибьюторы карт, которые могут пополнять MIFARE-карты через свои платёжные терминалы. Одна запись = один регион работы (тот же ИНН в нескольких регионах — несколько записей).';
 CREATE INDEX idx_cards_distributors_active ON ASOP_CARDS_DISTRIBUTORS (IS_ACTIVE) WHERE IS_ACTIVE = true;
+CREATE INDEX idx_cards_distributors_region ON ASOP_CARDS_DISTRIBUTORS (REGION_ID);
 
 -- ========================
 -- 2. ПЕРЕВОЗЧИКИ, ДОГОВОРЫ И ТС

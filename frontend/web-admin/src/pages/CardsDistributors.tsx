@@ -1,16 +1,32 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getCardsDistributors, createCardsDistributor, updateCardsDistributor, deleteCardsDistributor } from '../api/cardsDistributors';
 import { getContracts, updateContract } from '../api/contracts';
+import { getRegions, getOrganizers } from '../api/reference';
+import { useGlobalFilter } from '../contexts/GlobalFilterContext';
 import type { CardsDistributor } from '../types/reference';
 
 export function CardsDistributorsPage() {
   const qc = useQueryClient();
-  const { data, isLoading, error } = useQuery({ queryKey: ['cards-distributors'], queryFn: getCardsDistributors });
+  const { regionId: globalRegionId, cardsDistributorId: globalDistributorId } = useGlobalFilter();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['cards-distributors', globalRegionId],
+    queryFn: () => getCardsDistributors({ regionId: globalRegionId || undefined }),
+  });
+  const { data: regions } = useQuery({ queryKey: ['regions'], queryFn: getRegions });
+  const { data: organizers } = useQuery({ queryKey: ['organizers'], queryFn: () => getOrganizers() });
   const [edit, setEdit] = useState<Partial<CardsDistributor> | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [showContractBind, setShowContractBind] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const distributors = useMemo(
+    () => (data ?? []).filter((d) => !globalDistributorId || d.id === globalDistributorId),
+    [data, globalDistributorId],
+  );
+
+  const regionName = (id?: string) => regions?.find((r) => r.id === id)?.municipalDivision || '—';
+  const organizerName = (id?: string | null) => (id ? organizers?.find((o) => o.id === id)?.organizerName || '—' : '—');
 
   const createMut = useMutation({
     mutationFn: (d: Partial<CardsDistributor>) => createCardsDistributor({
@@ -57,17 +73,21 @@ export function CardsDistributorsPage() {
             <th>Название</th>
             <th>ИНН</th>
             <th>КПП</th>
+            <th>Регион</th>
+            <th>Организатор</th>
             <th>Активен</th>
             <th>Договоры</th>
             <th />
           </tr>
         </thead>
         <tbody>
-          {data?.map((d) => (
+          {distributors.map((d) => (
             <tr key={d.id}>
               <td>{d.distributorName}</td>
               <td>{d.inn}</td>
               <td>{d.kpp || '—'}</td>
+              <td>{regionName(d.regionId)}</td>
+              <td>{organizerName(d.organizerId)}</td>
               <td>{d.isActive ? '✅' : '❌'}</td>
               <td>{(d.contracts?.length || 0)} <button className="btn-secondary btn-sm" onClick={() => setShowContractBind(showContractBind === d.id ? null : d.id)}>Управлять</button></td>
               <td style={{ display: 'flex', gap: 8 }}>
@@ -76,6 +96,9 @@ export function CardsDistributorsPage() {
               </td>
             </tr>
           ))}
+          {distributors.length === 0 && (
+            <tr><td colSpan={8} style={{ textAlign: 'center', color: '#9ca3af' }}>Нет дистрибьюторов</td></tr>
+          )}
         </tbody>
       </table>
 
@@ -86,6 +109,12 @@ export function CardsDistributorsPage() {
 
 function CardsDistributorForm({ initial, onSave, onCancel, error }: { initial?: Partial<CardsDistributor> | null; onSave: (d: Partial<CardsDistributor>) => void; onCancel: () => void; error?: string | null }) {
   const [form, setForm] = useState<Partial<CardsDistributor>>(initial || {});
+  const { data: regions } = useQuery({ queryKey: ['regions'], queryFn: getRegions });
+  const { data: organizers } = useQuery({
+    queryKey: ['organizers', form.regionId],
+    queryFn: () => getOrganizers(form.regionId),
+    enabled: !!form.regionId,
+  });
   return (
     <div className="form-card" style={{ marginBottom: 20 }}>
       {error && <div className="form-error" style={{ marginBottom: 12 }}>{error}</div>}
@@ -93,6 +122,25 @@ function CardsDistributorForm({ initial, onSave, onCancel, error }: { initial?: 
         <label>Название <input value={form.distributorName || ''} onChange={(e) => setForm({ ...form, distributorName: e.target.value })} /></label>
         <label>ИНН <input value={form.inn || ''} onChange={(e) => setForm({ ...form, inn: e.target.value })} /></label>
         <label>КПП <input value={form.kpp || ''} onChange={(e) => setForm({ ...form, kpp: e.target.value })} /></label>
+        <label>Регион
+          <select
+            value={form.regionId || ''}
+            onChange={(e) => setForm({ ...form, regionId: e.target.value || undefined, organizerId: undefined })}
+          >
+            <option value="">Выберите регион...</option>
+            {(regions || []).map((r) => <option key={r.id} value={r.id}>{r.municipalDivision}</option>)}
+          </select>
+        </label>
+        <label>Организатор (опц.)
+          <select
+            value={form.organizerId || ''}
+            onChange={(e) => setForm({ ...form, organizerId: e.target.value || undefined })}
+            disabled={!form.regionId}
+          >
+            <option value="">—</option>
+            {(organizers || []).map((o) => <option key={o.id} value={o.id}>{o.organizerName}</option>)}
+          </select>
+        </label>
         <label>Юридический адрес <input value={form.legalAddress || ''} onChange={(e) => setForm({ ...form, legalAddress: e.target.value })} /></label>
         <label>Телефон <input value={form.contactPhone || ''} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} /></label>
         <label>Email <input value={form.contactEmail || ''} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} /></label>
@@ -109,7 +157,7 @@ function CardsDistributorForm({ initial, onSave, onCancel, error }: { initial?: 
 function ContractBindPanel({ distributorId, onClose }: { distributorId: string; onClose: () => void }) {
   const qc = useQueryClient();
   const { data: contracts } = useQuery({ queryKey: ['contracts'], queryFn: () => getContracts() });
-  const { data: distributors } = useQuery({ queryKey: ['cards-distributors'], queryFn: getCardsDistributors });
+  const { data: distributors } = useQuery({ queryKey: ['cards-distributors'], queryFn: () => getCardsDistributors() });
   const distributor = distributors?.find((d) => d.id === distributorId);
   const boundIds = new Set(distributor?.contracts?.map((c) => c.id) || []);
 

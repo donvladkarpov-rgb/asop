@@ -87,6 +87,26 @@ class DistributorSyncController(
         )
     }
 
+    /** Справочник регионов (admin-service) — для выбора региона при регистрации. */
+    @GetMapping("/api/v1/sync/distributor/regions")
+    fun regions(): Mono<ResponseEntity<String>> {
+        val base = serviceRegistry.getBaseUrl("regions")
+            ?: return Mono.just(ResponseEntity.notFound().build())
+        return forward(HttpMethod.GET, "$base/api/v1/regions", null)
+    }
+
+    /** Дистрибьюторы, доступные для регистрации (carrier-service, фильтр по regionId). */
+    @GetMapping("/api/v1/sync/distributor/cards-distributors")
+    fun cardsDistributors(exchange: ServerWebExchange): Mono<ResponseEntity<String>> {
+        val base = serviceRegistry.getBaseUrl("cards-distributors")
+            ?: return Mono.just(ResponseEntity.notFound().build())
+        return forward(
+            HttpMethod.GET,
+            "$base/api/v1/cards-distributors${queryString(exchange)}",
+            null
+        )
+    }
+
     private fun forward(method: HttpMethod, uri: String, body: String?): Mono<ResponseEntity<String>> {
         log.info("distributor sync {} -> {}", method, uri)
         val spec = proxyWebClient.method(method).uri(uri)

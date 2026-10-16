@@ -210,6 +210,8 @@ message CardsDistributorsRow {
   string updated_at = 10;
   string deleted_at = 11;
   int64 version = 12;
+  string region_id = 13;
+  string organizer_id = 14;
 }
 
 message ContractRoutesRow {

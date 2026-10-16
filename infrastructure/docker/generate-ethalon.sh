@@ -68,7 +68,7 @@ main() {
     row asop_transaction_types "" "version, deleted_at, transaction_type_id, transaction_type_name"
     row asop_transaction_results "" "version, deleted_at, transaction_result_id, transaction_result_name"
     row asop_benefit_steps "" "version, deleted_at, step_id, benefit_id, step_order, trip_threshold_from, trip_threshold_to, discount_share, period_type"
-    row asop_cards_distributors "" "version, deleted_at, cards_distributor_id, distributor_name, inn, kpp, legal_address, contact_phone, contact_email, is_active"
+    row asop_cards_distributors "" "version, deleted_at, cards_distributor_id, distributor_name, inn, kpp, legal_address, contact_phone, contact_email, is_active, region_id, organizer_id"
     row asop_vehicle_types "" "version, deleted_at, vehicle_type_id, type_name"
     row asop_vehicle_models "" "version, deleted_at, vehicle_model_id, model_name"
     row asop_contract_routes "" "version, deleted_at, contract_id, route_id"

@@ -139,13 +139,13 @@ INSERT INTO ASOP_CARRIERS (CARRIER_ID, CARRIER_NAME, INN, REGION_ID, CREATED_AT,
 ON CONFLICT (CARRIER_ID) DO NOTHING;
 
 -- 14. Cards Distributors (6)
-INSERT INTO ASOP_CARDS_DISTRIBUTORS (CARDS_DISTRIBUTOR_ID, DISTRIBUTOR_NAME, INN, KPP, LEGAL_ADDRESS, CONTACT_PHONE, CONTACT_EMAIL, IS_ACTIVE, CREATED_AT, UPDATED_AT) VALUES
-    ('00000000-0000-0000-0000-110000000100', 'ООО «Карты Плюс»', '7701123456', '770101001', 'г. Москва, ул. Тверская, 1', '+7-495-123-45-67', 'info@cd01.ru', true, NOW(), NOW()),
-    ('00000000-0000-0000-0000-111000000200', 'АО «Транспортные Решения»', '7802123456', '780201001', 'г. СПб, Невский пр., 10', '+7-812-987-65-43', 'info@cd02.ru', true, NOW(), NOW()),
-    ('00000000-0000-0000-0000-112000000300', 'ООО «Карта Крыма»', '9103123456', '910301001', 'г. Симферополь, пр. Кирова, 5', '+7-365-222-11-33', 'info@cd03.ru', true, NOW(), NOW()),
-    ('00000000-0000-0000-0000-110000000400', 'АО «МТ Транс»', '7704123456', '770401001', 'г. Москва, ул. Арбат, 12', '+7-495-444-55-66', 'info@cd04.ru', true, NOW(), NOW()),
-    ('00000000-0000-0000-0000-111000000500', 'ООО «СПб Карты»', '7812123456', '781201001', 'г. СПб, Лиговский пр., 50', '+7-812-333-22-11', 'info@cd05.ru', true, NOW(), NOW()),
-    ('00000000-0000-0000-0000-112000000600', 'ООО «КрымТрансКарт»', '9104123456', '910401001', 'г. Симферополь, ул. Горького, 15', '+7-365-777-88-99', 'info@cd06.ru', true, NOW(), NOW())
+INSERT INTO ASOP_CARDS_DISTRIBUTORS (CARDS_DISTRIBUTOR_ID, DISTRIBUTOR_NAME, INN, KPP, LEGAL_ADDRESS, CONTACT_PHONE, CONTACT_EMAIL, IS_ACTIVE, REGION_ID, CREATED_AT, UPDATED_AT) VALUES
+    ('00000000-0000-0000-0000-110000000100', 'ООО «Карты Плюс»', '7701123456', '770101001', 'г. Москва, ул. Тверская, 1', '+7-495-123-45-67', 'info@cd01.ru', true, '00000000-0000-0000-0000-000000000101', NOW(), NOW()),
+    ('00000000-0000-0000-0000-111000000200', 'АО «Транспортные Решения»', '7802123456', '780201001', 'г. СПб, Невский пр., 10', '+7-812-987-65-43', 'info@cd02.ru', true, '00000000-0000-0000-0000-000000000102', NOW(), NOW()),
+    ('00000000-0000-0000-0000-112000000300', 'ООО «Карта Крыма»', '9103123456', '910301001', 'г. Симферополь, пр. Кирова, 5', '+7-365-222-11-33', 'info@cd03.ru', true, '00000000-0000-0000-0000-000000000103', NOW(), NOW()),
+    ('00000000-0000-0000-0000-110000000400', 'АО «МТ Транс»', '7704123456', '770401001', 'г. Москва, ул. Арбат, 12', '+7-495-444-55-66', 'info@cd04.ru', true, '00000000-0000-0000-0000-000000000101', NOW(), NOW()),
+    ('00000000-0000-0000-0000-111000000500', 'ООО «СПб Карты»', '7812123456', '781201001', 'г. СПб, Лиговский пр., 50', '+7-812-333-22-11', 'info@cd05.ru', true, '00000000-0000-0000-0000-000000000102', NOW(), NOW()),
+    ('00000000-0000-0000-0000-112000000600', 'ООО «КрымТрансКарт»', '9104123456', '910401001', 'г. Симферополь, ул. Горького, 15', '+7-365-777-88-99', 'info@cd06.ru', true, '00000000-0000-0000-0000-000000000103', NOW(), NOW())
 ON CONFLICT (CARDS_DISTRIBUTOR_ID) DO NOTHING;
 
 -- 15. Contracts (12 перевозочных ORGANIZER + 6 дистрибьюторских + 3 банковских BANK)
@@ -2100,6 +2100,15 @@ UPDATE ASOP_PATHS SET ROUTE_OBJECT = ('{"type":"LineString","coordinates":[[34.0
 INSERT INTO ASOP_FISCALIZERS (FISCALIZER_ID, FISCALIZER_CODE, FISCALIZER_NAME, BASE_API_URL, IS_ACTIVE, CREATED_AT, UPDATED_AT)
 VALUES ('aa6c31f0-0f9e-423b-8e1b-a778f36df5c2', 'BIFIT', 'БиФИТ', 'http://mock-fiscal:8089', true, NOW(), NOW())
 ON CONFLICT DO NOTHING;
+
+-- Ключи АСОП (DEV-ONLY): фиксированный dev-ключ (bytes 00..17) в открытом виде.
+-- В dev-режиме crypto-service decrypt passthrough'ит его как есть (это не RSA-шифротекст),
+-- поэтому терминал сразу получает рабочий terminal_keys без ручной генерации ключа.
+-- !!! PROD: ЭТУ СТРОКУ УБРАТЬ — публично известный ключ 00..17 компрометирует все карты. !!!
+INSERT INTO ASOP_KEYS (KEY_ID, KEY_MATERIAL) VALUES
+    ('00000000-0000-0000-0000-000000000401', 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYX')
+ON CONFLICT (KEY_ID) DO NOTHING;
+
 
 INSERT INTO ASOP_CARRIER_FISCALIZERS (CARRIER_FISCALIZER_ID, CARRIER_ID, FISCALIZER_ID, CONTRACT_ID, IS_PRIMARY, IS_ACTIVE, CREATED_AT, UPDATED_AT)
 VALUES ('2a01bb62-53f5-4a86-b595-27f37ec4e570', '00000000-0000-0000-0000-000000001403', 'aa6c31f0-0f9e-423b-8e1b-a778f36df5c2', '00000000-0000-0000-0000-130000000301', true, true, NOW(), NOW())

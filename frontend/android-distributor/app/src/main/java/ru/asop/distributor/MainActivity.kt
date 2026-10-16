@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,9 +27,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +46,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import ru.asop.distributor.core.TopUpViewModel
+import ru.asop.distributor.network.DistributorSyncApi
+import ru.asop.distributor.network.models.DistributorOption
+import ru.asop.distributor.network.models.RegionOption
 import ru.asop.distributor.sync.ProvisionSyncManager
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -64,6 +70,7 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
     private var nfc: NfcAdapter? = null
 
     var syncUi by mutableStateOf(SyncUi())
+    var needsSetup by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,25 +79,44 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
             graph.tariffProvider,
             graph.paymentClient,
             graph.fiscalizerProvider,
-            graph.distributorSyncApi
+            graph.distributorSyncApi,
+            graph.syncStore
         )
         nfc = NfcAdapter.getDefaultAdapter(this)
 
         setContent {
             MaterialTheme {
                 Scaffold { padding ->
-                    DistributorContent(
-                        vm = vm,
-                        syncUi = syncUi,
-                        defaultFare = graph.tariffProvider.defaultFare,
-                        onSync = { runBootstrap() },
-                        modifier = Modifier.padding(padding)
-                    )
+                    if (needsSetup) {
+                        DistributorSetup(
+                            syncApi = graph.distributorSyncApi,
+                            onConfirm = { regionId, distributorId ->
+                                lifecycleScope.launch {
+                                    graph.syncStore.setSelectedRegionId(regionId)
+                                    graph.syncStore.setSelectedCardsDistributorId(distributorId)
+                                    needsSetup = false
+                                    runBootstrap()
+                                }
+                            },
+                            modifier = Modifier.padding(padding)
+                        )
+                    } else {
+                        DistributorContent(
+                            vm = vm,
+                            syncUi = syncUi,
+                            defaultFare = graph.tariffProvider.defaultFare,
+                            onSync = { runBootstrap() },
+                            modifier = Modifier.padding(padding)
+                        )
+                    }
                 }
             }
         }
 
-        runBootstrap()
+        lifecycleScope.launch {
+            needsSetup = graph.syncStore.selectedCardsDistributorId().isNullOrBlank()
+            if (!needsSetup) runBootstrap()
+        }
     }
 
     private fun runBootstrap() {
@@ -341,6 +367,100 @@ private fun DistributorContent(
             TopUpViewModel.Step.DONE -> {
                 Button(onClick = { vm.reset() }) { Text("Новый клиент") }
             }
+        }
+    }
+}
+
+/**
+ * Промпт 018: первичная регистрация дистрибьютора — выбор региона и дистрибьютора.
+ * Регистрация возможна только для дистрибьюторов, привязанных к региону (через справочник).
+ */
+@Composable
+private fun DistributorSetup(
+    syncApi: DistributorSyncApi,
+    onConfirm: (regionId: String, distributorId: String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var regions by remember { mutableStateOf<List<RegionOption>>(emptyList()) }
+    var selectedRegionId by remember { mutableStateOf<String?>(null) }
+    var distributors by remember { mutableStateOf<List<DistributorOption>>(emptyList()) }
+    var selectedDistributorId by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        busy = true
+        try {
+            val r = syncApi.regions()
+            if (r.isSuccessful) regions = r.body() ?: emptyList()
+            else error = "Регионы: HTTP ${r.code()}"
+        } catch (e: Exception) {
+            error = e.message ?: "Ошибка загрузки регионов"
+        }
+        busy = false
+    }
+
+    LaunchedEffect(selectedRegionId) {
+        distributors = emptyList()
+        selectedDistributorId = null
+        val region = selectedRegionId ?: return@LaunchedEffect
+        busy = true
+        try {
+            val d = syncApi.cardsDistributors(region)
+            if (d.isSuccessful) distributors = d.body() ?: emptyList()
+            else error = "Дистрибьюторы: HTTP ${d.code()}"
+        } catch (e: Exception) {
+            error = e.message ?: "Ошибка загрузки дистрибьюторов"
+        }
+        busy = false
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Регистрация дистрибьютора", style = MaterialTheme.typography.headlineSmall)
+        Text("Выберите регион и дистрибьютора", style = MaterialTheme.typography.bodyMedium)
+
+        if (busy) CircularProgressIndicator(modifier = Modifier.padding(4.dp))
+        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+
+        Text("Регион", style = MaterialTheme.typography.titleMedium)
+        regions.forEach { r ->
+            Row(
+                Modifier.fillMaxWidth().clickable { selectedRegionId = r.id }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = selectedRegionId == r.id, onClick = { selectedRegionId = r.id })
+                Text(r.municipalDivision)
+            }
+        }
+
+        if (selectedRegionId != null) {
+            Text("Дистрибьютор", style = MaterialTheme.typography.titleMedium)
+            if (distributors.isEmpty() && !busy) {
+                Text("Нет дистрибьюторов в этом регионе", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            distributors.forEach { d ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { selectedDistributorId = d.id }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = selectedDistributorId == d.id, onClick = { selectedDistributorId = d.id })
+                    Text("${d.distributorName} (ИНН ${d.inn})")
+                }
+            }
+        }
+
+        Button(
+            onClick = { selectedRegionId?.let { r -> selectedDistributorId?.let { d -> onConfirm(r, d) } } },
+            enabled = selectedDistributorId != null && !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Подтвердить")
         }
     }
 }

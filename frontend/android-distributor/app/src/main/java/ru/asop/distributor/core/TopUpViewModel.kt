@@ -11,9 +11,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import ru.asop.distributor.BuildConfig
 import ru.asop.distributor.network.DistributorSyncApi
 import ru.asop.distributor.network.models.FiscalReceiptRequest
+import ru.asop.distributor.sync.SyncStore
 import ru.asop.nfc.AsopCardType
 import ru.asop.nfc.Vcm1CardAuth
 
@@ -32,7 +32,8 @@ class TopUpViewModel(
     private val tariffs: TariffProvider,
     private val payments: PaymentClient,
     private val fiscalizers: FiscalizerProvider,
-    private val syncApi: DistributorSyncApi
+    private val syncApi: DistributorSyncApi,
+    private val syncStore: SyncStore
 ) {
 
     enum class Step {
@@ -243,7 +244,7 @@ class TopUpViewModel(
         scope.launch {
             try {
                 val receiptId = UuidCreator.getTimeOrderedEpoch().toString()
-                val cardsDistributorId = BuildConfig.DISTRIBUTOR_CARDS_DISTRIBUTOR_ID
+                val cardsDistributorId = syncStore.selectedCardsDistributorId() ?: ""
                 val request = FiscalReceiptRequest(
                     receiptId = receiptId,
                     amount = amount,

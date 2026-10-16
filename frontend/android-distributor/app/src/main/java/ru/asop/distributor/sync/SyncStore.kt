@@ -49,7 +49,21 @@ class SyncStore(private val context: Context, private val moshi: Moshi) {
         private val KEY_FISCALIZERS_JSON = stringPreferencesKey("fiscalizers_json")
         private val KEY_DISTR_FISCALIZERS_JSON = stringPreferencesKey("distr_fiscalizers_json")
         private val KEY_SYNCED_AT = longPreferencesKey("synced_at_ms")
+        private val KEY_SELECTED_REGION_ID = stringPreferencesKey("selected_region_id")
+        private val KEY_SELECTED_CARDS_DISTRIBUTOR_ID = stringPreferencesKey("selected_cards_distributor_id")
     }
+
+    suspend fun selectedRegionId(): String? = prefs.data.first()[KEY_SELECTED_REGION_ID]
+
+    suspend fun setSelectedRegionId(id: String?) =
+        prefs.edit { if (id != null) it[KEY_SELECTED_REGION_ID] = id else it.remove(KEY_SELECTED_REGION_ID) }
+
+    /** Выбранный при регистрации дистрибьютор (null, если ещё не выбран). */
+    suspend fun selectedCardsDistributorId(): String? =
+        prefs.data.first()[KEY_SELECTED_CARDS_DISTRIBUTOR_ID]
+
+    suspend fun setSelectedCardsDistributorId(id: String?) =
+        prefs.edit { if (id != null) it[KEY_SELECTED_CARDS_DISTRIBUTOR_ID] = id else it.remove(KEY_SELECTED_CARDS_DISTRIBUTOR_ID) }
 
     suspend fun serial(): String? = prefs.data.first()[KEY_SERIAL]
 

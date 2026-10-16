@@ -8,10 +8,12 @@ import retrofit2.http.Query
 import ru.asop.distributor.network.models.AcceptedResponse
 import ru.asop.distributor.network.models.AsopKeyRow
 import ru.asop.distributor.network.models.DistributorFiscalizerRow
+import ru.asop.distributor.network.models.DistributorOption
 import ru.asop.distributor.network.models.DistributorRegisterRequest
 import ru.asop.distributor.network.models.DistributorTerminalResponse
 import ru.asop.distributor.network.models.FiscalReceiptRequest
 import ru.asop.distributor.network.models.FiscalizerRow
+import ru.asop.distributor.network.models.RegionOption
 import ru.asop.distributor.network.models.TariffRateRow
 
 /**
@@ -59,4 +61,12 @@ interface DistributorSyncApi {
     /** Запрос фискального чека (source=DISTRIBUTOR) — общий с терминалом mTLS endpoint. */
     @POST("api/v1/sync/fiscal/receipts")
     suspend fun requestFiscalReceipt(@Body request: FiscalReceiptRequest): Response<AcceptedResponse>
+
+    /** Справочник регионов (для выбора региона при регистрации). */
+    @GET("api/v1/sync/distributor/regions")
+    suspend fun regions(): Response<List<RegionOption>>
+
+    /** Дистрибьюторы, доступные для регистрации (фильтр по regionId). */
+    @GET("api/v1/sync/distributor/cards-distributors")
+    suspend fun cardsDistributors(@Query("regionId") regionId: String): Response<List<DistributorOption>>
 }
