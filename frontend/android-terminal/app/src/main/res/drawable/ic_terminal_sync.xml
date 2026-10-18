@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Phone body outline -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4"
+        android:pathData="M36,16h24c3.3,0 6,2.7 6,6v52c0,3.3 -2.7,6 -6,6H36c-3.3,0 -6,-2.7 -6,-6V22c0,-3.3 2.7,-6 6,-6z" />
+    <!-- Screen -->
+    <path
+        android:fillColor="#FF1D72FF"
+        android:pathData="M38,26h20v36H38z" />
+    <!-- Screen lines -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M42,32h12v3H42zM42,40h8v3H42z" />
+    <!-- Top-right circular arrow -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M70,12l10,10 -10,10v-6h-2c-8,0 -14,6 -14,14h-6c0,-11 9,-20 20,-20h2z" />
+    <!-- Bottom-left circular arrow -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M26,84l-10,-10 10,-10v6h2c8,0 14,-6 14,-14h6c0,11 -9,20 -20,20h-2z" />
+</vector>

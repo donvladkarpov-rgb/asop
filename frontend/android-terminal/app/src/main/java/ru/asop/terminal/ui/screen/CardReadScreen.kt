@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.nfc.NfcAdapter
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,12 +38,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import ru.asop.proto.v1.CardIdentity as ProtoCardIdentity
 import ru.asop.terminal.nfc.DesfireCardReader
 import ru.asop.terminal.nfc.NfcReaderRefCount
 import ru.asop.terminal.nfc.decodeSectorOne
+import ru.asop.terminal.ui.components.OmegaCard
+import ru.asop.terminal.ui.components.OmegaTopAppBar
+import ru.asop.terminal.ui.components.NfcWavesIcon
+import ru.asop.terminal.ui.components.TapCardPrompt
+import ru.asop.terminal.ui.theme.OmegaColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,22 +94,15 @@ fun CardReadScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Прочитать карту") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
-                    }
-                }
-            )
-        }
+        topBar = { OmegaTopAppBar(title = "Прочитать карту", onBackClick = onBack) },
+        containerColor = OmegaColors.Background
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(OmegaColors.Background)
                 .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
             when {
@@ -135,17 +135,18 @@ fun CardReadScreen(
 
 @Composable
 private fun StatusCard(title: String, subtitle: String) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    OmegaCard {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MaterialTheme.typography.headlineSmall, color = OmegaColors.Ink)
             Spacer(Modifier.height(8.dp))
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = OmegaColors.InkSecondary,
+                textAlign = TextAlign.Center
             )
         }
     }
@@ -153,40 +154,17 @@ private fun StatusCard(title: String, subtitle: String) {
 
 @Composable
 private fun ListeningCard() {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                Icons.Default.Nfc,
-                contentDescription = null,
-                modifier = Modifier.width(48.dp).height(48.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(16.dp))
-            CircularProgressIndicator()
-            Spacer(Modifier.height(16.dp))
-            Text("Приложите карту к NFC-модулю", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Ожидание чтения MIFARE…",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
+    TapCardPrompt(
+        title = "Приложите карту к NFC-модулю",
+        subtitle = "Ожидание чтения MIFARE…",
+        icon = { NfcWavesIcon() }
+    )
 }
 
 @Composable
 private fun NonGenuineWarning(reasons: List<String>) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    OmegaCard {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
                 "Карта негенуинная — клон, а не оригинал NXP",
                 style = MaterialTheme.typography.titleSmall,
@@ -207,10 +185,9 @@ private fun NonGenuineWarning(reasons: List<String>) {
 
 @Composable
 private fun ResultCard(result: DesfireCardReader.ReadResult, onReread: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    OmegaCard {
         Column(
-            modifier = Modifier
-                .padding(16.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
             val version = result.version
             if (version != null) {
@@ -226,15 +203,15 @@ private fun ResultCard(result: DesfireCardReader.ReadResult, onReread: () -> Uni
                     NonGenuineWarning(result.nonGenuineReasons)
                     Spacer(Modifier.height(12.dp))
                 }
-                InfoRow("UID", result.uid)
-                version.storageLabel.let { InfoRow("Память", it) }
-                version.hwVendorLabel.let { InfoRow("Производитель", "$it (HW/набор ${String.format("%02X", version.hwType)}/${String.format("%02X", version.hwSubtype)})") }
-                InfoRow("HW версия", "${version.hwMajor}.${version.hwMinor}")
-                version.swVendorLabel.let { InfoRow("SW производитель", it) }
-                InfoRow("SW версия", "${version.swMajor}.${version.swMinor}")
-                InfoRow("Серийный №", version.batchHex)
+                ru.asop.terminal.ui.components.InfoField("UID", result.uid)
+                version.storageLabel.let { ru.asop.terminal.ui.components.InfoField("Память", it) }
+                version.hwVendorLabel.let { ru.asop.terminal.ui.components.InfoField("Производитель", "$it (HW/набор ${String.format("%02X", version.hwType)}/${String.format("%02X", version.hwSubtype)})") }
+                ru.asop.terminal.ui.components.InfoField("HW версия", "${version.hwMajor}.${version.hwMinor}")
+                version.swVendorLabel.let { ru.asop.terminal.ui.components.InfoField("SW производитель", it) }
+                ru.asop.terminal.ui.components.InfoField("SW версия", "${version.swMajor}.${version.swMinor}")
+                ru.asop.terminal.ui.components.InfoField("Серийный №", version.batchHex)
                 val d = version.prodDate
-                InfoRow("Дата выпуска", "неделя ${d[1]}, ${d[0]} г.")
+                ru.asop.terminal.ui.components.InfoField("Дата выпуска", "неделя ${d[1]}, ${d[0]} г.")
                 val cryptoText = when {
                     result.nonGenuineReasons.isNotEmpty() ->
                         "нельзя доверять — карта негенуинная (клон)"
@@ -242,7 +219,7 @@ private fun ResultCard(result: DesfireCardReader.ReadResult, onReread: () -> Uni
                     result.ev2Plus == false -> "недоступна — только EV1 (симметричная AES/DES)"
                     else -> null
                 }
-                cryptoText?.let { InfoRow("On-card криптография", it) }
+                cryptoText?.let { ru.asop.terminal.ui.components.InfoField("On-card криптография", it) }
                 result.notes.filter { it.startsWith("GetCardUID") }.forEach { note ->
                     Text(
                         note,
@@ -255,11 +232,11 @@ private fun ResultCard(result: DesfireCardReader.ReadResult, onReread: () -> Uni
                     HorizontalDivider()
                     Spacer(Modifier.height(12.dp))
                     Text("Аутентификация дефолтным ключом", style = MaterialTheme.typography.titleSmall)
-                    InfoRow(
+                    ru.asop.terminal.ui.components.InfoField(
                         "Master app (000000)",
                         if (auth.selectedMasterApp) "выбран" else "не выбран"
                     )
-                    InfoRow(
+                    ru.asop.terminal.ui.components.InfoField(
                         "AuthenticateAES (нулевой ключ)",
                         when {
                             !auth.selectedMasterApp -> "не пробовалась"
@@ -267,14 +244,14 @@ private fun ResultCard(result: DesfireCardReader.ReadResult, onReread: () -> Uni
                             else -> "не удалась (key0)"
                         }
                     )
-                    InfoRow(
+                    ru.asop.terminal.ui.components.InfoField(
                         "AES handshake key1",
                         when {
                             auth.aesKey1Auth -> "ПРОЙДЕН — key1 AES с дефолтным ключом!"
                             else -> "не пройден"
                         }
                     )
-                    InfoRow(
+                    ru.asop.terminal.ui.components.InfoField(
                         "AES handshake key3",
                         when {
                             auth.aesKey3Auth -> "ПРОЙДЕН — key3 AES с дефолтным ключом!"
@@ -282,30 +259,30 @@ private fun ResultCard(result: DesfireCardReader.ReadResult, onReread: () -> Uni
                         }
                     )
                     auth.keySettingsHex?.let {
-                        InfoRow("Key settings", it)
+                        ru.asop.terminal.ui.components.InfoField("Key settings", it)
                     }
                     auth.keyVersion0?.let {
-                        InfoRow("Key version 0", it)
+                        ru.asop.terminal.ui.components.InfoField("Key version 0", it)
                     }
                     if (auth.cardCertificateHex != null) {
-                        InfoRow("NXP-сертификат", "${auth.cardCertificateHex.length / 3} байт")
+                        ru.asop.terminal.ui.components.InfoField("NXP-сертификат", "${auth.cardCertificateHex.length / 3} байт")
                     }
-                    InfoRow(
+                    ru.asop.terminal.ui.components.InfoField(
                         "3K3DES-рукопожатие (0x1A)",
                         if (auth.legacyAuthSucceeded) "пройдено → настоящий DESFire" else "не сошлось"
                     )
                     if (auth.readSignatureHex != null) {
-                        InfoRow("Read_Sig (0x3C)", "${auth.readSignatureHex.length / 3} байт — оригинальная NXP-подпись")
+                        ru.asop.terminal.ui.components.InfoField("Read_Sig (0x3C)", "${auth.readSignatureHex.length / 3} байт — оригинальная NXP-подпись")
                     }
                     if (auth.aesKeyProbe.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         Text("Зонд AES-ядра (0xAA по keyNo):", style = MaterialTheme.typography.bodySmall)
-                        auth.aesKeyProbe.forEach { InfoRow("  ", it) }
+                        auth.aesKeyProbe.forEach { ru.asop.terminal.ui.components.InfoField("  ", it) }
                     }
                     if (auth.desKeyProbe.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         Text("Зонд 3K3DES (0x1A по keyNo):", style = MaterialTheme.typography.bodySmall)
-                        auth.desKeyProbe.forEach { InfoRow("  ", it) }
+                        auth.desKeyProbe.forEach { ru.asop.terminal.ui.components.InfoField("  ", it) }
                     }
                     auth.notes.forEach { note ->
                         Text(
@@ -338,9 +315,9 @@ private fun ResultCard(result: DesfireCardReader.ReadResult, onReread: () -> Uni
                         )
                     }
                     Spacer(Modifier.height(6.dp))
-                    InfoRow("Подпись (RSA-PSS)", "${identity.signatureBase64.take(40)}...")
+                    ru.asop.terminal.ui.components.InfoField("Подпись (RSA-PSS)", "${identity.signatureBase64.take(40)}...")
                     identity.signatureValid?.let { valid ->
-                        InfoRow(
+                        ru.asop.terminal.ui.components.InfoField(
                             "Верификация",
                             if (valid) "OK — подпись верна" else "FAIL — подпись неверна"
                         )
@@ -357,9 +334,9 @@ private fun ResultCard(result: DesfireCardReader.ReadResult, onReread: () -> Uni
                     Text(classic?.typeLabel ?: "", style = MaterialTheme.typography.titleMedium)
                 }
                 Spacer(Modifier.height(12.dp))
-                InfoRow("UID", result.uid)
-                InfoRow("Секторов", "${classic?.sectorCount ?: "?"}")
-                classic?.keyFoundFirstBytes?.let { InfoRow("Найден ключ (первые 2 байта)", it) }
+                ru.asop.terminal.ui.components.InfoField("UID", result.uid)
+                ru.asop.terminal.ui.components.InfoField("Секторов", "${classic?.sectorCount ?: "?"}")
+                classic?.keyFoundFirstBytes?.let { ru.asop.terminal.ui.components.InfoField("Найден ключ (первые 2 байта)", it) }
                 classic?.block0Content?.let {
                     Spacer(Modifier.height(8.dp))
                     Text("Блок 0 (производителя):", style = MaterialTheme.typography.bodySmall)
@@ -571,9 +548,9 @@ private fun ResultCard(result: DesfireCardReader.ReadResult, onReread: () -> Uni
                         )
                     }
                     Spacer(Modifier.height(6.dp))
-                    InfoRow("Подпись (RSA-PSS-SHA256, raw)", "${identity.signatureBase64.take(40)}…")
+                    ru.asop.terminal.ui.components.InfoField("Подпись (RSA-PSS-SHA256, raw)", "${identity.signatureBase64.take(40)}…")
                     identity.signatureValid?.let { valid ->
-                        InfoRow(
+                        ru.asop.terminal.ui.components.InfoField(
                             "Верификация",
                             if (valid) "OK — подпись верна" else "FAIL — подпись неверна"
                         )
@@ -612,14 +589,14 @@ private fun ResultCard(result: DesfireCardReader.ReadResult, onReread: () -> Uni
             HorizontalDivider()
             Spacer(Modifier.height(12.dp))
             Text("Технологии", style = MaterialTheme.typography.titleSmall)
-            InfoRow("techList", result.techs.joinToString(", "))
-            result.atqa?.let { InfoRow("ATQA", it) }
-            result.sak?.let { InfoRow("SAK", it) }
-            result.atsHistorical?.let { InfoRow("ATS (историч.)", it) }
-            result.atsHiLayer?.let { InfoRow("ATS (HiLayer)", it) }
-            result.freeMemory?.let { InfoRow("Свободная память", "$it байт") }
+            ru.asop.terminal.ui.components.InfoField("techList", result.techs.joinToString(", "))
+            result.atqa?.let { ru.asop.terminal.ui.components.InfoField("ATQA", it) }
+            result.sak?.let { ru.asop.terminal.ui.components.InfoField("SAK", it) }
+            result.atsHistorical?.let { ru.asop.terminal.ui.components.InfoField("ATS (историч.)", it) }
+            result.atsHiLayer?.let { ru.asop.terminal.ui.components.InfoField("ATS (HiLayer)", it) }
+            result.freeMemory?.let { ru.asop.terminal.ui.components.InfoField("Свободная память", "$it байт") }
             if (result.applications.isNotEmpty()) {
-                InfoRow("Приложения", result.applications.joinToString(", "))
+                ru.asop.terminal.ui.components.InfoField("Приложения", result.applications.joinToString(", "))
             }
 
             Spacer(Modifier.height(16.dp))

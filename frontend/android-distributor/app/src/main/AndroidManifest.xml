@@ -3,6 +3,11 @@
 
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="ru.asop.permission.START_PAYMENT_SERVICE" />
+
+    <queries>
+        <package android:name="ru.asop.payment" />
+    </queries>
 
     <application
         android:name=".DistributorApp"

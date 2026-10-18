@@ -3,8 +3,12 @@ package ru.asop.terminal.ui.screen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,6 +19,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.launch
 import ru.asop.terminal.db.SyncPreferences
 import ru.asop.terminal.service.GpsTrackingService
+import ru.asop.terminal.ui.components.OmegaButton
+import ru.asop.terminal.ui.components.OmegaCard
+import ru.asop.terminal.ui.theme.OmegaColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,7 +33,8 @@ fun MainScreen(
     syncViewModel: SyncViewModel = hiltViewModel(),
     referenceSyncViewModel: ReferenceSyncViewModel = hiltViewModel(),
     sessionFlowViewModel: SessionFlowViewModel = hiltViewModel(),
-    certExpiryViewModel: CertExpiryViewModel = hiltViewModel()
+    certExpiryViewModel: CertExpiryViewModel = hiltViewModel(),
+    onOpenShift: () -> Unit = {}
 ) {
     val terminalState by terminalViewModel.state.collectAsState()
     val terminal by terminalViewModel.terminalInfo.collectAsState()
@@ -59,13 +67,11 @@ fun MainScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("АСОП Терминал") },
+                title = { Text("АСОП Терминал", style = MaterialTheme.typography.titleLarge) },
                 actions = {
                     if (pendingCount > 0) {
-                        BadgedBox(badge = {
-                            Badge { Text("$pendingCount") }
-                        }) {
-                            Text("Ожидание")
+                        BadgedBox(badge = { Badge { Text("$pendingCount") } }) {
+                            Text("Ожидание", style = MaterialTheme.typography.bodyMedium)
                         }
                         Spacer(Modifier.width(12.dp))
                     }
@@ -74,36 +80,21 @@ fun MainScreen(
                         onCheckedChange = { syncViewModel.setSyncEnabled(it) }
                     )
                     Spacer(Modifier.width(8.dp))
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = OmegaColors.Surface)
             )
         },
         bottomBar = {
             Column {
-                // Промпт 012: layout bottomBar — non-overlapping informers
-                // (снизу вверх):
-                //   [Bottom-most]    Upload informer (sync → server) — показывает
-                //                     pending events в очереди + ACK + PENDING_WATERMARK
-                //   [Middle]         Download informer (server → terminal) — delta-sync
-                //                     progress + chunks + totalBytes
-                //   [Top]            ShiftTripInformer (session state) — постоянный
-                //
-                // Каждый informer занимает свою Row; если только один активен —
-                // он всё равно внизу; если два — download вытесняет upload выше.
-                // Padding dynamically shifts visual bounds to avoid overlap.
                 UploadInformer(
                     pendingCount = pendingCount,
                     sendingProgress = syncViewModel.syncEnabled.collectAsState().value,
                     modifier = Modifier.fillMaxWidth()
                 )
-                // Промпт 013: cert expiry informer (красный/жёлтый) когда сертификат протухает
-                val androidContext = androidx.compose.ui.platform.LocalContext.current
+                val androidContext = LocalContext.current
                 CertExpiryInformer(
                     status = certStatus,
-                    onRenew = {
-                        certExpiryViewModel.refresh()
-                        // Manual renew через CertificateService.refreshCertificate — вызывается из ViewModel здесь опущен
-                        // см. CertCheckWorker для auto-flow.
-                    }
+                    onRenew = { certExpiryViewModel.refresh() }
                 )
                 val syncActive = pendingDeltaCount > 0 || deltaProgress != null
                 AnimatedVisibility(
@@ -113,6 +104,7 @@ fun MainScreen(
                 ) {
                     Surface(
                         tonalElevation = 2.dp,
+                        color = OmegaColors.BlueSoft,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column {
@@ -120,15 +112,21 @@ fun MainScreen(
                             if (p != null && p.totalChunks > 0) {
                                 LinearProgressIndicator(
                                     progress = { p.fraction },
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = OmegaColors.Primary,
+                                    trackColor = OmegaColors.BlueSoft3
                                 )
                             } else {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = OmegaColors.Primary,
+                                    trackColor = OmegaColors.BlueSoft3
+                                )
                             }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -136,122 +134,136 @@ fun MainScreen(
                                     val estimated = (activeReferenceCount / p.fraction).toInt()
                                     Text(
                                         text = "Скачано: $activeReferenceCount/$estimated строк",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = OmegaColors.InkSecondary
                                     )
                                     Text(
                                         text = "${p.currentChunk}/${p.totalChunks}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = OmegaColors.Primary
                                     )
                                 } else if (pendingDeltaCount > 0) {
                                     Text(
                                         text = "Скачано: $activeReferenceCount строк",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = OmegaColors.InkSecondary
                                     )
                                     Text(
                                         text = "Загрузка...",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = OmegaColors.Primary
                                     )
                                 } else {
                                     Text(
                                         text = "Скачано: $activeReferenceCount строк",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = OmegaColors.InkSecondary
                                     )
                                 }
                             }
                         }
                     }
                 }
-                // Промпт 011: постоянный informer о состоянии смены/рейса — сверху
                 ShiftTripInformer(state = sessionState)
             }
-        }
+        },
+        containerColor = OmegaColors.Background
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .background(OmegaColors.Background)
                 .padding(padding)
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Terminal info card
+            item {
+                OmegaCard {
+                    Column {
+                        Text(
+                            text = "Смена",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = OmegaColors.InkMuted
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = when {
+                                sessionState.openTrip != null -> "Рейс открыт"
+                                sessionState.openShift != null -> "Смена открыта"
+                                else -> "Закрыта"
+                            },
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = if (sessionState.openShift != null) OmegaColors.Success else OmegaColors.Ink
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = when {
+                                sessionState.openTrip != null -> "Рейс открыт — прикладывайте карты пассажиров."
+                                sessionState.openShift != null -> "Смена открыта. Откройте рейс через меню."
+                                else -> "Откройте смену, чтобы начать рейс и принимать оплату."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OmegaColors.InkSecondary
+                        )
+                        if (sessionState.openShift == null) {
+                            Spacer(Modifier.height(14.dp))
+                            OmegaButton(text = "Открыть смену", onClick = onOpenShift)
+                        }
+                    }
+                }
+            }
+
             item {
                 terminal?.let { t ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                                                        InfoRow("Регион", regionLabel)
-                            InfoRow("Перевозчик", carrierLabel)
-                            InfoRow("Серийный номер", t.terminalSerial)
-                            t.terminalNumber?.let { InfoRow("Номер", it) }
-                            t.terminalModel?.let { InfoRow("Модель", it) }
-                        }
+                    OmegaCard(title = "Терминал") {
+                        InfoRow("Регион", regionLabel)
+                        InfoRow("Перевозчик", carrierLabel)
+                        InfoRow("Серийный номер", t.terminalSerial)
+                        t.terminalModel?.let { InfoRow("Модель", it) }
+                        t.terminalNumber?.let { InfoRow("Инвентарный №", it) }
                     }
                 } ?: run {
                     if (terminalState is TerminalViewModel.UiState.Error) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer
-                            )
-                        ) {
+                        OmegaCard {
                             Text(
                                 text = (terminalState as TerminalViewModel.UiState.Error).message,
-                                modifier = Modifier.padding(16.dp),
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                                color = OmegaColors.Error,
+                                style = MaterialTheme.typography.bodyMedium
                             )
                         }
                     } else {
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        OmegaCard {
                             Column(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                CircularProgressIndicator()
+                                CircularProgressIndicator(color = OmegaColors.Primary)
                                 Spacer(Modifier.height(8.dp))
-                                Text("Загрузка данных терминала...")
+                                Text("Загрузка данных терминала...", color = OmegaColors.InkSecondary)
                             }
                         }
                     }
                 }
             }
 
-            // Sync status card
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Синхронизация",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        InfoRow("Ожидают отправки", "$pendingCount")
-                        currentSession?.let { session ->
-                            InfoRow(
-                                "Сессия",
-                                if (session.status == "OPEN") "Открыта" else "Закрыта"
-                            )
-                        }
-                        lastSyncTime?.let { time ->
-                            val sdf = SimpleDateFormat("HH:mm:ss, dd.MM.yyyy", Locale.getDefault())
-                            InfoRow("Последняя синхр.", sdf.format(Date(time)))
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-                        Button(
-                            onClick = { syncViewModel.triggerSync() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Синхронизировать сейчас")
-                        }
+                OmegaCard(title = "Синхронизация") {
+                    InfoRow("Ожидают отправки", "$pendingCount")
+                    currentSession?.let { session ->
+                        InfoRow("Сессия", if (session.status == "OPEN") "Открыта" else "Закрыта")
                     }
+                    lastSyncTime?.let { time ->
+                        val sdf = SimpleDateFormat("HH:mm:ss, dd.MM.yyyy", Locale.getDefault())
+                        InfoRow("Последняя синхр.", sdf.format(Date(time)))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    OmegaButton(
+                        text = "Синхронизировать сейчас",
+                        onClick = { syncViewModel.triggerSync() }
+                    )
                 }
             }
 
-            // GPS tracking toggle
             item {
                 GpsTrackingCard()
             }
@@ -265,24 +277,22 @@ private fun GpsTrackingCard() {
     val syncPreferences = remember { SyncPreferences(context) }
     val gpsEnabled by syncPreferences.gpsEnabled.collectAsState(initial = true)
     val coroutineScope = rememberCoroutineScope()
-    Card(modifier = Modifier.fillMaxWidth()) {
+    OmegaCard {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
                 Text(
                     text = "Геопозиция",
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    color = OmegaColors.Ink
                 )
                 Text(
-                    text = if (gpsEnabled) "Активен" else "Остановлен",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (gpsEnabled) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    text = if (gpsEnabled) "Активна" else "Остановлена",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (gpsEnabled) OmegaColors.Success else OmegaColors.InkSecondary
                 )
             }
             Switch(
@@ -291,12 +301,15 @@ private fun GpsTrackingCard() {
                     coroutineScope.launch {
                         syncPreferences.setGpsEnabled(active)
                     }
-                    if (active) {
-                        GpsTrackingService.start(context)
-                    } else {
-                        GpsTrackingService.stop(context)
-                    }
-                }
+                    if (active) GpsTrackingService.start(context)
+                    else GpsTrackingService.stop(context)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = OmegaColors.Surface,
+                    checkedTrackColor = OmegaColors.Success,
+                    uncheckedThumbColor = OmegaColors.Surface,
+                    uncheckedTrackColor = OmegaColors.InkMuted.copy(alpha = 0.3f)
+                )
             )
         }
     }
@@ -307,40 +320,22 @@ internal fun InfoRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text = "$label:",
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.width(140.dp)
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = OmegaColors.InkSecondary
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodyLarge,
+            color = OmegaColors.Ink
         )
     }
 }
 
-/**
- * Промпт 011: постоянный informer внизу экрана.
- *  - SHIFT OPEN, TRIP CLOSED  → зелёный  «Смена открыта: {userFullName}».
- *  - SHIFT OPEN, TRIP OPEN    → зелёный  «Рейс открыт: tid=…, vehicle=…».
- *  - обе CLOSED               → серый    «Смена закрыта. Откройте смену».
- */
-/**
- * Промпт 012: Bottom Upload informer — выезжает снизу когда sync pending events стоят в очереди.
- * Не пересекается с Download informer: оба физ-размещены через Column; composer рендерит
- * только видимые AnimatedVisibility, иначе место позволяет ShiftTripInformer занять низ.
- *
- * Цвет фона светло-голубой (отличается от жёлтого/зелёного ShiftTripInformer и серого Download),
- * чтобы два informer не сливались визуально когда оба активны.
- */
-
-/**
- * Промпт 013: красный informer о протухающем mTLS-сертификате внизу экрана.
- * Три состояния: >30 дней (skipped), 7..30 (жёлтый warning), <7 или expired (красный critical).
- * Показывает кнопку "Продлить сейчас" (CertificateService.refreshCertificate).
- */
 @Composable
 private fun CertExpiryInformer(
     status: CertExpiryViewModel.Status,
@@ -351,51 +346,49 @@ private fun CertExpiryInformer(
         is CertExpiryViewModel.Status.Ok -> { /* invisible */ }
         is CertExpiryViewModel.Status.Warning -> {
             Surface(
-                tonalElevation = 4.dp,
-                color = androidx.compose.ui.graphics.Color(0xFFFFF3CD),
+                color = OmegaColors.WarningBg,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    androidx.compose.material3.Text(
+                    Text(
                         text = "Сертификат истекает через ${status.daysLeft} дн.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OmegaColors.Warning
                     )
-                    androidx.compose.material3.OutlinedButton(onClick = onRenew) {
-                        Text("Продлить")
+                    TextButton(onClick = onRenew) {
+                        Text("Продлить", color = OmegaColors.Warning)
                     }
                 }
             }
         }
         is CertExpiryViewModel.Status.Critical -> {
             Surface(
-                tonalElevation = 6.dp,
-                color = androidx.compose.ui.graphics.Color(0xFFFFCDD2),
+                color = OmegaColors.ErrorBg,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    androidx.compose.material3.Text(
+                    Text(
                         text = if (status.expired)
-                            "⚠ Сертификат ПРОСРОЧЕН! Sync не работает."
+                            "Сертификат ПРОСРОЧЕН! Sync не работает."
                         else
-                            "⚠ Сертификат истекает через ${status.daysLeft} дн. — продлите сейчас",
+                            "Сертификат истекает через ${status.daysLeft} дн. — продлите сейчас",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
+                        color = OmegaColors.Error
                     )
-                    androidx.compose.material3.OutlinedButton(onClick = onRenew) {
-                        Text("Продлить сейчас")
+                    TextButton(onClick = onRenew) {
+                        Text("Продлить", color = OmegaColors.Error)
                     }
                 }
             }
@@ -414,31 +407,28 @@ private fun UploadInformer(
         enter = androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.fadeOut()
     ) {
-        androidx.compose.material3.Surface(
-            tonalElevation = 4.dp,
-            color = androidx.compose.ui.graphics.Color(0xFFE3F2FD),
+        Surface(
+            color = OmegaColors.BlueSoft,
             modifier = modifier
         ) {
-            androidx.compose.foundation.layout.Row(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                if (pendingCount > 0) {
-                    androidx.compose.material3.Text(
-                        text = "\u2191 Отправка: $pendingCount в очереди",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                } else {
-                    androidx.compose.material3.Text(
-                        text = "\u2191 Sync активен",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+                Text(
+                    text = if (pendingCount > 0) "Отправка: $pendingCount в очереди" else "Sync активен",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (pendingCount > 0) OmegaColors.InkSecondary else OmegaColors.Primary
+                )
+                Icon(
+                    imageVector = Icons.Default.Sync,
+                    contentDescription = null,
+                    tint = OmegaColors.Primary,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
@@ -449,29 +439,32 @@ private fun ShiftTripInformer(state: SessionFlowViewModel.State) {
     val shift = state.openShift
     val trip = state.openTrip
     val bg = when {
-        trip != null -> androidx.compose.ui.graphics.Color(0xFFD7F8D7)
-        shift != null -> androidx.compose.ui.graphics.Color(0xFFFFE8C5) // light amber
-        else -> MaterialTheme.colorScheme.surfaceVariant
+        trip != null -> OmegaColors.SuccessBg
+        shift != null -> OmegaColors.WarningBg
+        else -> OmegaColors.Background
     }
-    // Промпт 011: informer использует подпись из ViewModel (имена, а не UUID).
+    val textColor = when {
+        trip != null -> OmegaColors.Success
+        shift != null -> OmegaColors.Warning
+        else -> OmegaColors.InkSecondary
+    }
     val msg = state.informerText
         ?: when {
-            trip != null && shift != null -> "Рейс открыт: vehicle=${trip.vehicleId?.take(8) ?: "—"}, path=${trip.pathId?.take(8) ?: "—"}"
-            shift != null -> "Смена открыта: ${shift.openedByUserId?.take(8) ?: "—"}"
+            trip != null && shift != null -> "Рейс открыт"
+            shift != null -> "Смена открыта"
             else -> "Смена закрыта. Откройте смену через меню."
         }
     Surface(
-        tonalElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
         color = bg
     ) {
         Text(
             text = msg,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleMedium,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            color = MaterialTheme.colorScheme.onSurface
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            color = textColor
         )
     }
 }

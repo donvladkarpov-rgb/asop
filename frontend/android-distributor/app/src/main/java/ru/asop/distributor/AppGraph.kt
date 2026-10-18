@@ -102,5 +102,5 @@ class AppGraph(context: Context) {
     val keyProvider: KeyProvider by lazy { KeyProvider(syncStore, cryptor) }
     val tariffProvider: TariffProvider by lazy { TariffProvider(syncStore) }
     val fiscalizerProvider: FiscalizerProvider by lazy { FiscalizerProvider(syncStore) }
-    val paymentClient: PaymentClient = PaymentClient()
+    val paymentClient: PaymentClient = PaymentClient(context)
 }

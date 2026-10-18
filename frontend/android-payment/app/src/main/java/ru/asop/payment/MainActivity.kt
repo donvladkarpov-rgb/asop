@@ -47,6 +47,7 @@ import ru.asop.payment.core.PayProcessor
 import ru.asop.payment.core.PayRequest
 import ru.asop.payment.core.PendingPaymentStore
 import ru.asop.payment.handoff.PaymentHandoff
+import ru.asop.payment.service.PaymentServerService
 
 /**
  * Точка входа app-payment:
@@ -60,6 +61,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (intent?.getBooleanExtra(EXTRA_BOOTSTRAP, false) == true) {
+            // Бесшумный запуск из дистрибьютора: поднимаем сервер и закрываемся,
+            // не показывая UI. Решает «Нет связи с app-payment» на Samsung,
+            // где процесс app-payment убивается в фоне.
+            ensureServerRunning()
+            finish()
+            return
+        }
 
         if (intent?.action == PaymentHandoff.ACTION_PAY) {
             handleHandoff(intent ?: return, this)
@@ -77,9 +87,19 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_BOOTSTRAP, false)) {
+            ensureServerRunning()
+            finish()
+            return
+        }
         if (intent.action == PaymentHandoff.ACTION_PAY) {
             handleHandoff(intent, this)
         }
+    }
+
+    private fun ensureServerRunning() {
+        LocalPaymentServer.get(this).start()
+        PaymentServerService.start(this)
     }
 
     @MainThread
@@ -232,3 +252,6 @@ private fun StatusScreen(vm: PoCViewModel, context: Context) {
         }
     }
 }
+
+/** Extra для бесшумного старта сервера из дистрибьютора. */
+const val EXTRA_BOOTSTRAP = "ru.asop.payment.EXTRA_BOOTSTRAP"

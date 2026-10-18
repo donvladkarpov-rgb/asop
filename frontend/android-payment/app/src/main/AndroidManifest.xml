@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <permission
+        android:name="ru.asop.permission.START_PAYMENT_SERVICE"
+        android:protectionLevel="signature" />
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="ru.asop.permission.START_PAYMENT_SERVICE" />
 
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
@@ -29,6 +34,25 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Невидимый bootstrap для дистрибьютора/терминала: поднимает сервер без UI. -->
+        <activity
+            android:name=".TransparentBootstrapActivity"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:exported="true"
+            android:permission="ru.asop.permission.START_PAYMENT_SERVICE"
+            android:noHistory="true"
+            android:excludeFromRecents="true" />
+
+        <!-- Внешний триггер подъёма сервера без Activity/UI. -->
+        <receiver
+            android:name=".PaymentServerBootReceiver"
+            android:exported="true"
+            android:permission="ru.asop.permission.START_PAYMENT_SERVICE">
+            <intent-filter>
+                <action android:name="ru.asop.payment.ACTION_START_SERVER" />
+            </intent-filter>
+        </receiver>
 
         <!-- Удерживает LocalPaymentServer живым (App Freezer на Android 12+). -->
         <service

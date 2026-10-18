@@ -1,5 +1,7 @@
 package ru.asop.distributor.core
 
+import android.content.Context
+import android.content.Intent
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,7 +17,7 @@ import javax.crypto.spec.SecretKeySpec
  * Клиент локального HTTP-API app-payment (bank_card_api.md §1).
  * Подпись HMAC-SHA256 по timestamp, тело не подписывается.
  */
-class PaymentClient {
+class PaymentClient(private val context: Context? = null) {
 
     data class Result(
         val requestId: String,
@@ -34,6 +36,8 @@ class PaymentClient {
         message: String? = null,
         card: EmvIsoDepReader.Card? = null
     ): Result? = withContext(Dispatchers.IO) {
+        ensurePaymentAppRunning()
+        Thread.sleep(600L)
         val body = JSONObject()
             .put("requestId", requestId)
             .put("amount", amount)
@@ -79,32 +83,58 @@ class PaymentClient {
     private fun post(path: String, body: String): String? = request("POST", path, body)
     private fun get(path: String): String? = request("GET", path, null)
 
-    private fun request(method: String, path: String, body: String?): String? = try {
-        val url = URL(BuildConfig.PAYMENT_APP_HOST + path)
-        val ts = System.currentTimeMillis().toString()
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            this.requestMethod = method
-            connectTimeout = 25_000
-            readTimeout = 30_000
-            setRequestProperty("x-timestamp", ts)
-            setRequestProperty("x-signature", Hmac.sign(BuildConfig.PAYMENT_APP_KEY, ts))
-            if (body != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json")
-                setFixedLengthStreamingMode(body.toByteArray().size)
+    private fun request(method: String, path: String, body: String?): String? {
+        var lastError: Exception? = null
+        repeat(3) { attempt ->
+            if (attempt > 0) {
+                ensurePaymentAppRunning()
+                runCatching { Thread.sleep(400L) }
+            }
+            try {
+                val url = URL(BuildConfig.PAYMENT_APP_HOST + path)
+                val ts = System.currentTimeMillis().toString()
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    this.requestMethod = method
+                    connectTimeout = 25_000
+                    readTimeout = 30_000
+                    setRequestProperty("x-timestamp", ts)
+                    setRequestProperty("x-signature", Hmac.sign(BuildConfig.PAYMENT_APP_KEY, ts))
+                    if (body != null) {
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json")
+                        setFixedLengthStreamingMode(body.toByteArray().size)
+                    }
+                }
+                body?.let { OutputStreamWriter(conn.outputStream).use { it.write(body) } }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val resp = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                if (Log.isLoggable("PaymentClient", Log.DEBUG)) {
+                    Log.d("PaymentClient", "$method $path → $code $resp")
+                }
+                return resp
+            } catch (e: Exception) {
+                lastError = e
+                Log.w("PaymentClient", "request $method $path attempt ${attempt + 1} error: ${e.message}")
             }
         }
-        body?.let { OutputStreamWriter(conn.outputStream).use { it.write(body) } }
-        val code = conn.responseCode
-        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-        val resp = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-        if (Log.isLoggable("PaymentClient", Log.DEBUG)) {
-            Log.d("PaymentClient", "$method $path → $code $resp")
+        return null
+    }
+
+    /**
+     * Поднимает процесс app-payment, если он убит в фоне.
+     * Broadcast не показывает UI и не переключает задачу на передний план.
+     */
+    private fun ensurePaymentAppRunning() {
+        val ctx = context ?: return
+        try {
+            val intent = Intent("ru.asop.payment.ACTION_START_SERVER").apply {
+                `package` = "ru.asop.payment"
+            }
+            ctx.sendBroadcast(intent)
+        } catch (e: Exception) {
+            Log.w("PaymentClient", "ensurePaymentAppRunning failed: ${e.message}")
         }
-        resp
-    } catch (e: Exception) {
-        Log.w("PaymentClient", "request $method $path error: ${e.message}")
-        null
     }
 
     private fun parse(json: String): Result? = try {

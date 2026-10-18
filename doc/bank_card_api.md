@@ -194,12 +194,18 @@ app-payment кэширует и отдаёт терминалу по локал�
 
 ```
 android-distributor: карта дистрибьютора (auth) → карта пассажира → сумма поездок (tariff-rates)
-  → POST http://127.0.0.1:8790/pay (HMAC)          // если F20 и app-payment установлен
+  → broadcast ru.asop.payment.ACTION_START_SERVER   // поднять фоновый сервер app-payment без UI
+  → POST http://127.0.0.1:8790/pay (HMAC)           // если F20 и app-payment установлен
   → app-payment: NFC/EMV (FTSDK), online auth в ВТБ/мок
   → APPROVED → distributor пишет tripsLeft (VCM1, local)
   → app-payment: POST /api/v1/payment/report (offline-capable, очередь) + транзакция 0802
   → сервер: payment AUTHORIZED + tripsLeft + async-отчёт; чек (fiscal) по sessionId→TID
 ```
+Дистрибьютор НЕ запускает Activity app-payment: вместо этого шлётся explicit broadcast,
+который `PaymentServerBootReceiver` обрабатывает в фоне, поднимая `LocalPaymentServer` и
+`PaymentServerService`. Это исключает переключение задачи на передний план и соответствует
+поведению терминала (HTTP-контур §3.6).
+
 На обычном телефоне банк-опция скрыта (§Q4) — только наличные.
 
 ### 4.2 Проезд банковской картой (терминал, режим A, handoff)

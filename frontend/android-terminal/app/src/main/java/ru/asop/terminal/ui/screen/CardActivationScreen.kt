@@ -4,10 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.nfc.NfcAdapter
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,6 +30,14 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import ru.asop.terminal.ui.components.OmegaButton
+import ru.asop.terminal.ui.components.OmegaOutlinedButton
+import ru.asop.terminal.ui.components.OmegaTextField
+import ru.asop.terminal.ui.components.StepProgressBar
+import ru.asop.terminal.ui.components.PhoneNfcIcon
+import ru.asop.terminal.ui.components.SuccessIcon
+import ru.asop.terminal.ui.components.TapCardPrompt
+import ru.asop.terminal.ui.theme.OmegaColors
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,6 +66,7 @@ import ru.asop.terminal.nfc.NfcReaderRefCount
 fun CardActivationScreen(
     type: AsopCardType? = null,
     onBack: () -> Unit,
+    onNavigateHome: () -> Unit = {},
     viewModel: CardActivationViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -110,26 +121,47 @@ fun CardActivationScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Активация карт") },
-                navigationIcon = {
-                    IconButton(onClick = {
-                        viewModel.reset()
-                        onBack()
-                    }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
-                    }
+            ru.asop.terminal.ui.components.OmegaTopAppBar(
+                title = "Активация карты",
+                onBackClick = {
+                    viewModel.reset()
+                    onBack()
                 }
             )
-        }
+        },
+        containerColor = OmegaColors.Background
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(OmegaColors.Background)
                 .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState())
         ) {
+            val stepNumber = when {
+                state.cardType == null -> 1
+                state.step == CardActivationViewModel.Step.RootForm ||
+                    state.step == CardActivationViewModel.Step.AuthForm -> 2
+                state.step == CardActivationViewModel.Step.TargetCard ||
+                    state.step == CardActivationViewModel.Step.NetworkCheck -> 3
+                state.step == CardActivationViewModel.Step.ReferenceForm -> 4
+                else -> null
+            }
+            if (stepNumber != null) {
+                ru.asop.terminal.ui.components.StepHeader(
+                    step = stepNumber,
+                    of = 4,
+                    title = when (stepNumber) {
+                        1 -> "Выберите тип карты"
+                        2 -> "Авторизация"
+                        3 -> "Приложите карту"
+                        4 -> "Заполните данные"
+                        else -> ""
+                    },
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
             if (state.cardType == null) {
                 TypeList(
                     onSelect = viewModel::onCardTypeSelected,
@@ -146,60 +178,95 @@ fun CardActivationScreen(
                     CardActivationViewModel.Step.Busy -> BusyCard(state)
                     CardActivationViewModel.Step.Error -> ErrorCard(state, viewModel)
                     CardActivationViewModel.Step.Done -> DoneCard(state, viewModel)
-                    CardActivationViewModel.Step.Success -> SuccessCard(state, viewModel)
+                    CardActivationViewModel.Step.Success -> SuccessCard(state, viewModel, onNavigateHome)
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TypeList(
     selected: AsopCardType?,
     onSelect: (AsopCardType) -> Unit
 ) {
-    Text(
-        "Выберите тип карты",
-        style = MaterialTheme.typography.headlineSmall,
-        modifier = Modifier.padding(bottom = 12.dp)
+    var pending by remember { mutableStateOf(selected) }
+    var query by remember { mutableStateOf("") }
+    fun matches(type: AsopCardType) = query.isBlank() ||
+        type.label.contains(query, ignoreCase = true) ||
+        type.role.contains(query, ignoreCase = true)
+
+    OmegaTextField(
+        value = query,
+        onValueChange = { query = it },
+        placeholder = "Поиск роли",
+        singleLine = true,
+        modifier = Modifier.padding(bottom = 8.dp)
     )
-    Text("Персонал АСОП", style = MaterialTheme.typography.titleMedium)
-    AsopCardType.STAFF.forEach { type ->
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-                .clickable { onSelect(type) }
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(type.label, style = MaterialTheme.typography.titleSmall)
-                Text(type.role, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-    Spacer(Modifier.height(8.dp))
-    Text("Пассажиры", style = MaterialTheme.typography.titleMedium)
-    AsopCardType.PASSENGERS.forEach { type ->
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-                .clickable { onSelect(type) }
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(type.label, style = MaterialTheme.typography.titleSmall)
-                Text(type.role, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-    selected?.let {
-        Spacer(Modifier.height(12.dp))
+    val staff = AsopCardType.STAFF.filter { matches(it) }
+    if (staff.isNotEmpty()) {
         Text(
-            "Выбран: ${it.label}",
-            style = MaterialTheme.typography.bodyMedium
+            "Персонал АСОП",
+            style = MaterialTheme.typography.titleMedium,
+            color = OmegaColors.Ink,
+            modifier = Modifier.padding(vertical = 8.dp)
+        )
+        staff.forEach { type ->
+            RoleRow(type = type, checked = pending == type, onCheck = { pending = type })
+        }
+    }
+    val passengers = AsopCardType.PASSENGERS.filter { matches(it) }
+    if (passengers.isNotEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Пассажиры",
+            style = MaterialTheme.typography.titleMedium,
+            color = OmegaColors.Ink,
+            modifier = Modifier.padding(vertical = 8.dp)
+        )
+        passengers.forEach { type ->
+            RoleRow(type = type, checked = pending == type, onCheck = { pending = type })
+        }
+    }
+
+    if (pending != null) {
+        Spacer(Modifier.height(20.dp))
+        OmegaButton(text = "Продолжить", onClick = { onSelect(pending!!) })
+    }
+}
+
+@Composable
+private fun RoleRow(type: AsopCardType, checked: Boolean, onCheck: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheck() }
+            .background(
+                if (checked) OmegaColors.BlueSoft else OmegaColors.Surface,
+                MaterialTheme.shapes.medium
+            )
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                type.label,
+                style = MaterialTheme.typography.titleMedium,
+                color = OmegaColors.Ink
+            )
+            Text(
+                type.role,
+                style = MaterialTheme.typography.bodyMedium,
+                color = OmegaColors.InkSecondary
+            )
+        }
+        RadioButton(
+            selected = checked,
+            onClick = onCheck,
+            colors = RadioButtonDefaults.colors(selectedColor = OmegaColors.Primary)
         )
     }
+    Spacer(Modifier.height(8.dp))
 }
 
 @Composable
@@ -207,35 +274,57 @@ private fun RootCallForm(
     state: CardActivationViewModel.UiState,
     viewModel: CardActivationViewModel
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Аутентификация Главного администратора", style = MaterialTheme.typography.headlineSmall)
-        OutlinedTextField(
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        OmegaTextField(
             value = state.rootUsername,
             onValueChange = viewModel::onRootUsername,
-            label = { Text("Логин") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            label = "Логин",
+            singleLine = true
         )
-        OutlinedTextField(
+        OmegaTextField(
             value = state.rootPassword,
             onValueChange = viewModel::onRootPassword,
-            label = { Text("Пароль") },
+            label = "Пароль",
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth()
+            visualTransformation = PasswordVisualTransformation()
         )
         state.validatedError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            ru.asop.terminal.ui.components.StatusBanner(
+                text = it,
+                kind = ru.asop.terminal.ui.components.BannerKind.Error
+            )
         }
-        Button(
+        OmegaButton(
+            text = "Войти и продолжить",
             onClick = viewModel::rootLogin,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !state.busy
-        ) {
-            Text("Войти и продолжить")
-        }
+            enabled = !state.busy,
+            loading = state.busy
+        )
         state.message.takeIf { it.isNotBlank() }?.let {
-            Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(it, color = OmegaColors.InkSecondary, style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.height(8.dp))
+        ru.asop.terminal.ui.components.OmegaCard {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                PhoneNfcIcon(size = 160)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "Приложите карту авторизации",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = OmegaColors.Ink,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Администратор или диспетчер",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = OmegaColors.InkSecondary,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
@@ -245,115 +334,150 @@ private fun NfcListeningCard(
     state: CardActivationViewModel.UiState,
     viewModel: CardActivationViewModel
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    if (state.step == CardActivationViewModel.Step.NetworkCheck) {
         Column(
-            modifier = Modifier.padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            if (state.step == CardActivationViewModel.Step.NetworkCheck) {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(16.dp))
-                Text("Проверка сети…", style = MaterialTheme.typography.bodyMedium)
-            } else {
-                Icon(
-                    Icons.Default.Nfc,
-                    contentDescription = null,
-                    modifier = Modifier.width(48.dp).height(48.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                val prompt = when (state.step) {
-                    CardActivationViewModel.Step.AuthForm -> "Приложите карту авторизации"
-                    else -> "Теперь приложите целевую карту"
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(prompt, style = MaterialTheme.typography.titleMedium)
-                state.message
-                    .takeIf { it.isNotBlank() && it != prompt }
-                    ?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-            }
+            CircularProgressIndicator(color = OmegaColors.Primary)
+            Spacer(Modifier.height(16.dp))
+            Text("Проверка сети…", style = MaterialTheme.typography.bodyLarge, color = OmegaColors.InkSecondary)
         }
+    } else {
+        val prompt = when (state.step) {
+            CardActivationViewModel.Step.AuthForm -> "Приложите карту авторизации"
+            else -> "Теперь приложите целевую карту"
+        }
+        val isRootFlow = state.cardType == AsopCardType.SUPER_ADMIN
+        TapCardPrompt(
+            title = prompt,
+            subtitle = state.message.takeIf { it.isNotBlank() && it != prompt },
+            icon = {
+                if (isRootFlow) PhoneNfcIcon(size = 160)
+                else PhoneNfcIcon(size = 140)
+            }
+        )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReferenceForm(    state: CardActivationViewModel.UiState,
+private fun ReferenceForm(
+    state: CardActivationViewModel.UiState,
     viewModel: CardActivationViewModel
 ) {
+    val needsCarrierRole = state.cardType?.needsCarrier == true
+    var regionSheetOpen by remember { mutableStateOf(false) }
+    var organizerSheetOpen by remember { mutableStateOf(false) }
+    var distributorSheetOpen by remember { mutableStateOf(false) }
+    var auditSheetOpen by remember { mutableStateOf(false) }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            "Карта UID ${state.targetCardUid ?: "?"}" +
+            text = "Карта UID ${state.targetCardUid ?: "?"}" +
                 (if (state.targetCardMode == "existing") " (обновление)" else " (новая)"),
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.bodyLarge,
+            color = OmegaColors.InkSecondary
         )
-        val needsCarrierRole = state.cardType?.needsCarrier == true
+
         if (needsCarrierRole) {
-            // Carrier-роли (водитель, админ/диспетчер перевозчика): терминал зарегистрирован
-            // на перевозчика — регион/организатор/перевозчик показываются КАК ИНФОРМАЦИЯ,
-            // не выбираются. Выбор — только пользователь из привязанных к перевозчику.
             val regionLabel = state.regions.firstOrNull { it.id == state.selectedRegionId }?.label
             val carrierLabel = state.carriers.firstOrNull { it.id == state.selectedCarrierId }?.label
-            InfoField("Регион (терминал)", regionLabel ?: "не определён")
-            InfoField("Перевозчик (терминал)", carrierLabel ?: "терминал не привязан — зарегистрируйте")
+            ru.asop.terminal.ui.components.InfoField("Регион (терминал)", regionLabel ?: "не определён")
+            ru.asop.terminal.ui.components.InfoField("Перевозчик (терминал)", carrierLabel ?: "терминал не привязан — зарегистрируйте")
         } else {
-            Dropdown(
+            ru.asop.terminal.ui.components.OmegaSelectorField(
                 label = "Регион",
-                options = state.regions,
-                selectedId = state.selectedRegionId,
-                onSelect = viewModel::selectRegion
+                value = state.regions.firstOrNull { it.id == state.selectedRegionId }?.label ?: "",
+                placeholder = "Выберите регион",
+                onClick = { regionSheetOpen = true }
             )
+            ru.asop.terminal.ui.components.SearchableBottomSheet(
+                title = "Регион",
+                options = state.regions.map { ru.asop.terminal.ui.components.SheetOption(id = it.id, label = it.label) },
+                selectedId = state.selectedRegionId,
+                show = regionSheetOpen,
+                onDismiss = { regionSheetOpen = false },
+                onSelect = { viewModel.selectRegion(it.id) }
+            )
+
             if (state.cardType?.needsOrganizer == true) {
-                Dropdown(
-                    "Организатор", viewModel.filteredOrganizers(), state.selectedOrganizerId,
-                    viewModel::selectOrganizer
+                val organizers = viewModel.filteredOrganizers()
+                ru.asop.terminal.ui.components.OmegaSelectorField(
+                    label = "Организатор",
+                    value = organizers.firstOrNull { it.id == state.selectedOrganizerId }?.label ?: "",
+                    placeholder = "Выберите организатора",
+                    onClick = { if (organizers.isNotEmpty()) organizerSheetOpen = true }
+                )
+                ru.asop.terminal.ui.components.SearchableBottomSheet(
+                    title = "Организатор",
+                    options = organizers.map { ru.asop.terminal.ui.components.SheetOption(id = it.id, label = it.label) },
+                    selectedId = state.selectedOrganizerId,
+                    show = organizerSheetOpen,
+                    onDismiss = { organizerSheetOpen = false },
+                    onSelect = { viewModel.selectOrganizer(it.id) }
                 )
             }
             if (state.cardType?.needsDistributor == true) {
-                Dropdown(
-                    "Дистрибьютор", viewModel.filteredDistributors(), state.selectedDistributorId,
-                    viewModel::selectDistributor
+                val distributors = viewModel.filteredDistributors()
+                ru.asop.terminal.ui.components.OmegaSelectorField(
+                    label = "Дистрибьютор",
+                    value = distributors.firstOrNull { it.id == state.selectedDistributorId }?.label ?: "",
+                    placeholder = "Выберите дистрибьютора",
+                    onClick = { if (distributors.isNotEmpty()) distributorSheetOpen = true }
+                )
+                ru.asop.terminal.ui.components.SearchableBottomSheet(
+                    title = "Дистрибьютор",
+                    options = distributors.map { ru.asop.terminal.ui.components.SheetOption(id = it.id, label = it.label) },
+                    selectedId = state.selectedDistributorId,
+                    show = distributorSheetOpen,
+                    onDismiss = { distributorSheetOpen = false },
+                    onSelect = { viewModel.selectDistributor(it.id) }
                 )
             }
             if (state.cardType?.needsAuditService == true) {
-                Dropdown(
-                    "КРС", viewModel.filteredAuditServices(), state.selectedAuditServiceId,
-                    viewModel::selectAuditService
+                val audits = viewModel.filteredAuditServices()
+                ru.asop.terminal.ui.components.OmegaSelectorField(
+                    label = "КРС",
+                    value = audits.firstOrNull { it.id == state.selectedAuditServiceId }?.label ?: "",
+                    placeholder = "Выберите КРС",
+                    onClick = { if (audits.isNotEmpty()) auditSheetOpen = true }
+                )
+                ru.asop.terminal.ui.components.SearchableBottomSheet(
+                    title = "КРС",
+                    options = audits.map { ru.asop.terminal.ui.components.SheetOption(id = it.id, label = it.label) },
+                    selectedId = state.selectedAuditServiceId,
+                    show = auditSheetOpen,
+                    onDismiss = { auditSheetOpen = false },
+                    onSelect = { viewModel.selectAuditService(it.id) }
                 )
             }
         }
+
         if (state.cardType?.needsUser == true || state.cardType == AsopCardType.SUPER_ADMIN) {
             UserSearchField(state, viewModel)
         }
+
         state.message.takeIf { it.isNotBlank() }?.let {
-            Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(it, color = OmegaColors.InkSecondary, style = MaterialTheme.typography.bodyMedium)
         }
-        // Промпт 009 AC2: блокировка "Активировать карту" если cascade пустой
-        // (selectedUserId == null и роли требуют userId). PASSENGER_ANONYMOUS — исключение,
-        // entity=null допустимо без user search.
+
         val isAnonymousPassenger = state.cardType == AsopCardType.PASSENGER_ANONYMOUS
         val requiresUserId = !isAnonymousPassenger
         val userSelected = !state.selectedUserId.isNullOrBlank()
         val canActivate = !state.busy && (isAnonymousPassenger || userSelected)
-        Button(
+
+        Spacer(Modifier.height(8.dp))
+        OmegaButton(
+            text = if (state.targetCardMode == "existing") "Перезаписать карту" else "Активировать карту",
             onClick = viewModel::runActivation,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = canActivate
-        ) {
-            Text(if (state.targetCardMode == "existing") "Перезаписать карту" else "Активировать карту")
-        }
+            enabled = canActivate,
+            loading = state.busy
+        )
         if (requiresUserId && !userSelected) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "⚠ Выберите сотрудника (userId) из списка выше — обязательное поле для роли ${state.cardType?.role ?: "?"}",
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
+            ru.asop.terminal.ui.components.StatusBanner(
+                text = "Выберите сотрудника — обязательное поле для роли ${state.cardType?.role ?: "?"}",
+                kind = ru.asop.terminal.ui.components.BannerKind.Warning
             )
         }
     }
@@ -370,28 +494,27 @@ private fun UserSearchField(
 
     Column {
         if (selected != null) {
-            // Визуальное подтверждение выбора — chip над полем поиска.
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AssistChip(
                     onClick = {},
-                    label = { Text("👤 ${selected.label}") },
-                    leadingIcon = { Icon(Icons.Default.Check, contentDescription = null) },
-                    modifier = Modifier.weight(1f, fill = false)
+                    label = { Text(selected.label, color = OmegaColors.Ink) },
+                    leadingIcon = { Icon(Icons.Default.Check, contentDescription = null, tint = OmegaColors.Primary) },
+                    modifier = Modifier.weight(1f, fill = false),
+                    colors = AssistChipDefaults.assistChipColors(containerColor = OmegaColors.BlueSoft)
                 )
-                IconButton(onClick = { viewModel.selectUser("") /* пустой id = сброс */ }) {
-                    Icon(Icons.Default.Close, contentDescription = "Сбросить выбор")
+                IconButton(onClick = { viewModel.selectUser("") }) {
+                    Icon(Icons.Default.Close, contentDescription = "Сбросить выбор", tint = OmegaColors.InkMuted)
                 }
             }
         }
-        OutlinedTextField(
+        OmegaTextField(
             value = state.userQuery,
             onValueChange = viewModel::onUserQueryChanged,
-            label = { Text("Поиск пользователя по ФИО") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            label = "Поиск пользователя по ФИО",
+            singleLine = true
         )
         val filtered = allUsers.filter {
             state.userQuery.isBlank() || it.label.contains(state.userQuery, ignoreCase = true)
@@ -411,16 +534,20 @@ private fun UserSearchField(
                                 viewModel.selectUser(user.id)
                                 focusManager.clearFocus()
                             },
-                        colors = if (isSelected) CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        ) else CardDefaults.cardColors()
+                        shape = MaterialTheme.shapes.medium,
+                        colors = if (isSelected) CardDefaults.cardColors(containerColor = OmegaColors.BlueSoft)
+                        else CardDefaults.cardColors(containerColor = OmegaColors.Surface)
                     ) {
                         ListItem(
-                            headlineContent = { Text(user.label) },
-                            trailingContent = if (isSelected) {
-                                { Icon(Icons.Default.Check, contentDescription = "Выбран") }
-                            } else null,
-                            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
+                            headlineContent = { Text(user.label, color = OmegaColors.Ink) },
+                            trailingContent = {
+                                RadioButton(
+                                    selected = isSelected,
+                                    onClick = { viewModel.selectUser(user.id) },
+                                    colors = RadioButtonDefaults.colors(selectedColor = OmegaColors.Primary)
+                                )
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                         )
                     }
                 }
@@ -431,7 +558,7 @@ private fun UserSearchField(
             val msg = if (carrierMissing) {
                 "Терминал не привязан к перевозчику — зарегистрируйте терминал"
             } else if (needsCarrier) {
-                "Нет пользователей, привязанных к перевозчику в панели администрирования (раздел «Перевозчики пользователей»)"
+                "Нет пользователей, привязанных к перевозчику в панели администрирования"
             } else if (state.selectedCarrierId != null && state.selectedCarrierId.isNotBlank()) {
                 "Нет пользователей, привязанных к этому перевозчику"
             } else {
@@ -439,229 +566,210 @@ private fun UserSearchField(
             }
             Text(
                 msg,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                color = OmegaColors.Error,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
     }
 }
 
-/** Поле «только информация» (без выбора) — контекст терминала для carrier-ролей. */
-@Composable
-private fun InfoField(label: String, value: String) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = {},
-        readOnly = true,
-        enabled = false,
-        label = { Text(label) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun Dropdown(
-    label: String,
-    options: List<CardActivationViewModel.RefOption>,
-    selectedId: String?,
-    onSelect: (String) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val selected = options.firstOrNull { it.id == selectedId }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = selected?.label ?: "",
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            singleLine = true,
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(),
-            enabled = options.isNotEmpty()
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { opt ->
-                DropdownMenuItem(
-                    text = { Text(opt.label) },
-                    onClick = {
-                        onSelect(opt.id)
-                        expanded = false
-                    }
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun BusyCard(state: CardActivationViewModel.UiState) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            CircularProgressIndicator()
-            Spacer(Modifier.height(16.dp))
-            Text(state.message, style = MaterialTheme.typography.bodyMedium)
-        }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        CircularProgressIndicator(color = OmegaColors.Primary, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(state.message, style = MaterialTheme.typography.bodyLarge, color = OmegaColors.InkSecondary)
     }
 }
 
 @Composable
 private fun DoneCard(state: CardActivationViewModel.UiState, viewModel: CardActivationViewModel) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    ru.asop.terminal.ui.components.OmegaCard {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 if (state.finalOk) "Готово" else "Проблема",
-                style = MaterialTheme.typography.titleLarge,
-                color = if (state.finalOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                style = MaterialTheme.typography.headlineSmall,
+                color = if (state.finalOk) OmegaColors.Success else OmegaColors.Error
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 state.finalResult ?: "",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
+                color = OmegaColors.InkSecondary,
                 textAlign = TextAlign.Center
             )
             if (state.serverRegistered && !state.cardWritten) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Карта зарегистрирована на сервере, но не прошита. Приложите карту повторно.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = OmegaColors.Warning
                 )
             }
             Spacer(Modifier.height(16.dp))
-            Button(onClick = viewModel::reset) {
-                Text("Активировать другую карту")
-            }
+            OmegaButton(text = "Активировать другую карту", onClick = viewModel::reset)
         }
     }
 }
 
 @Composable
 private fun ErrorCard(state: CardActivationViewModel.UiState, viewModel: CardActivationViewModel) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("Ошибка", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.error)
-            Spacer(Modifier.height(8.dp))
-            // Промпт 009 fix: показываем конкретную причину из finalResult/lastReceiptEntry,
-            // а не просто stuck busy-message типа "Регистрация VCM1 на сервере...".
+    ru.asop.terminal.ui.components.OmegaCard {
+        Column(modifier = Modifier.fillMaxWidth()) {
             val cause: String = state.finalResult?.takeIf { it.isNotBlank() }
                 ?: state.receiptEntries.lastOrNull()?.text?.takeIf { it.startsWith("Ошибка") }
                 ?: state.message.takeIf { it.isNotBlank() }
                 ?: "Неизвестная ошибка"
-            Text(cause, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = viewModel::reset) {
-                Text("Назад к выбору типа")
-            }
-        }
-    }
-}
-
-/**
- * Финальный success-state после успешной прошивки карты:
- *   1. Большая зелёная галочка (Check icon в successContainer)
- *   2. Краткий текст "Карта успешно активирована"
- *   3. Подробности (role + UID карты + кнопка "Активировать ещё одну" → reset())
- *
- * Здесь же выключается NFC-reader (`needsNfc = false` в CardActivationScreen)
- * и `onTagDiscovered` игнорирует тап — чтобы случайное прикладывание карты
- * не сбросило экран успеха.
- */
-@Composable
-private fun SuccessCard(state: CardActivationViewModel.UiState, viewModel: CardActivationViewModel) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                Icons.Default.CheckCircle,
-                contentDescription = "Карта успешно прошита",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(80.dp)
+            ru.asop.terminal.ui.components.StatusBanner(
+                text = cause,
+                kind = ru.asop.terminal.ui.components.BannerKind.Error
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
+            var showDetails by remember { mutableStateOf(false) }
             Text(
-                "Карта успешно активирована",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary
+                text = if (showDetails) "Скрыть подробности" else "Подробности для поддержки",
+                style = MaterialTheme.typography.bodyLarge,
+                color = OmegaColors.Primary,
+                modifier = Modifier.clickable { showDetails = !showDetails }
             )
-            Spacer(Modifier.height(4.dp))
-            state.targetCardUid?.let { uid ->
-                Text(
-                    "UID: $uid",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
-                )
+            if (showDetails) {
+                Spacer(Modifier.height(8.dp))
+                state.receiptEntries.takeLast(5).forEach { entry ->
+                    Text(
+                        "• ${entry.text}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OmegaColors.InkMuted
+                    )
+                }
             }
-            state.cardType?.let { type ->
-                Text("Роль: ${type.role}", style = MaterialTheme.typography.bodyMedium)
-            }
-
-            // Чек операции (промпт 008 UX).
-            if (state.receiptEntries.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                ReceiptCard(state.receiptEntries)
-            }
-
             Spacer(Modifier.height(16.dp))
-            Button(onClick = viewModel::reset) {
-                Text("Активировать ещё одну карту")
-            }
+            OmegaButton(text = "Выбрать другую карту", onClick = viewModel::reset)
         }
     }
 }
 
-/**
- * Промпт 008 UX: чек операции — список шагов с таймстампами, которые терминал
- * прошёл во время активации. Рендерится на экране после успешной записи карты.
- * Никаких промежуточных звуков — только один success-тон в конце.
- */
+@Composable
+private fun SuccessCard(
+    state: CardActivationViewModel.UiState,
+    viewModel: CardActivationViewModel,
+    onNavigateHome: () -> Unit = {}
+) {
+    val regionLabel = state.regions.firstOrNull { it.id == state.selectedRegionId }?.label
+    val ownerName = viewModel.filteredUsers().firstOrNull { it.id == state.selectedUserId }?.label
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        SuccessIcon(size = 120)
+        Spacer(Modifier.height(20.dp))
+        Text(
+            "Карта активирована",
+            style = MaterialTheme.typography.headlineMedium,
+            color = OmegaColors.Ink
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (ownerName != null)
+                "$ownerName теперь может входить в терминал по карте"
+            else
+                "Теперь может входить в терминал по карте",
+            style = MaterialTheme.typography.bodyLarge,
+            color = OmegaColors.InkSecondary,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(Modifier.height(24.dp))
+        ru.asop.terminal.ui.components.OmegaCard {
+            Column {
+                state.cardType?.let { type ->
+                    ru.asop.terminal.ui.components.InfoField("Роль", type.label)
+                }
+                state.targetCardUid?.let { uid ->
+                    ru.asop.terminal.ui.components.InfoField("UID карты", uid)
+                }
+                regionLabel?.let { region ->
+                    ru.asop.terminal.ui.components.InfoField("Регион", region)
+                }
+            }
+        }
+
+        if (state.receiptEntries.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            ReceiptCard(state.receiptEntries)
+        }
+
+        Spacer(Modifier.height(24.dp))
+        OmegaButton(text = "Активировать ещё одну карту", onClick = viewModel::reset)
+        Spacer(Modifier.height(10.dp))
+        OmegaOutlinedButton(text = "На главную", onClick = onNavigateHome)
+    }
+}
+
 @Composable
 private fun ReceiptCard(entries: List<CardActivationViewModel.ReceiptEntry>) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-            Text(
-                "Чек операции",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(6.dp))
-            entries.forEach { entry ->
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                    Text(
-                        entry.time,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+    var expanded by remember { mutableStateOf(false) }
+    ru.asop.terminal.ui.components.OmegaCard {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = OmegaColors.Success,
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        entry.text,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            "Журнал операций",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = OmegaColors.Ink
+                        )
+                        Text(
+                            text = "${entries.size} событий · ${entries.first().time}–${entries.last().time}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OmegaColors.InkMuted
+                        )
+                    }
+                }
+                Text(
+                    text = if (expanded) "▲" else "▶",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = OmegaColors.InkMuted
+                )
+            }
+            if (expanded) {
+                Spacer(Modifier.height(10.dp))
+                entries.forEach { entry ->
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                        Text(
+                            entry.time,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            color = OmegaColors.InkMuted
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            entry.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OmegaColors.Ink
+                        )
+                    }
                 }
             }
         }

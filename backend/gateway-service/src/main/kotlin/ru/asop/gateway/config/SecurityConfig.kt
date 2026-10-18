@@ -36,11 +36,19 @@ class SecurityConfig {
     @Order(1)
     fun syncSecurityFilterChain(http: ServerHttpSecurity): SecurityWebFilterChain {
         // Командные sync-endpoint'ы терминала — ТОЛЬКО mTLS (x509), JWT не принимается.
+        // Исключение: setup-дистрибьютору нужен справочник регионов/дистрибьюторов ДО
+        // получения mTLS-сертификата (chicken-and-egg), поэтому эти два GET открыты.
         return http
             .securityMatcher(ServerWebExchangeMatchers.pathMatchers("/api/v1/sync/**"))
             .csrf { it.disable() }
             .authorizeExchange { exchanges ->
-                exchanges.anyExchange().authenticated()
+                exchanges
+                    .pathMatchers(
+                        HttpMethod.GET,
+                        "/api/v1/sync/distributor/regions",
+                        "/api/v1/sync/distributor/cards-distributors"
+                    ).permitAll()
+                    .anyExchange().authenticated()
             }
             .x509 { x509 ->
                 x509.principalExtractor(TerminalPrincipalExtractor())

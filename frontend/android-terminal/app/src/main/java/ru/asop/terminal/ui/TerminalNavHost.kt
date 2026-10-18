@@ -1,42 +1,33 @@
 package ru.asop.terminal.ui
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ListAlt
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AddCard
+import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.CardMembership
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Contactless
+import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -45,15 +36,16 @@ import kotlinx.coroutines.launch
 import ru.asop.terminal.ui.screen.CardActivationScreen
 import ru.asop.terminal.ui.screen.TopUpScreen
 import ru.asop.terminal.ui.screen.CardReadScreen
-import ru.asop.terminal.ui.screen.OpenShiftScreen
 import ru.asop.terminal.ui.screen.CloseShiftScreen
-import ru.asop.terminal.ui.screen.OpenTripScreen
 import ru.asop.terminal.ui.screen.CloseTripScreen
 import ru.asop.terminal.ui.screen.MainScreen
+import ru.asop.terminal.ui.screen.OpenShiftScreen
+import ru.asop.terminal.ui.screen.OpenTripScreen
 import ru.asop.terminal.ui.screen.ProvisioningScreen
 import ru.asop.terminal.ui.screen.ReferenceSyncViewModel
 import ru.asop.terminal.ui.screen.RegistrationScreen
 import ru.asop.terminal.ui.screen.TerminalViewModel
+import ru.asop.terminal.ui.theme.OmegaColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,14 +86,10 @@ fun TerminalNavHost() {
                     navController.navigate("provisioning") {
                         popUpTo(0) { inclusive = true }
                     }
-                }) {
-                    Text("Да")
-                }
+                }) { Text("Да") }
             },
             dismissButton = {
-                TextButton(onClick = { showCertDialog = false }) {
-                    Text("Отмена")
-                }
+                TextButton(onClick = { showCertDialog = false }) { Text("Отмена") }
             }
         )
     }
@@ -120,17 +108,13 @@ fun TerminalNavHost() {
                 TextButton(onClick = {
                     showReferencesDialog = false
                     referenceSyncViewModel.requestFullSync()
-                }) {
-                    Text("Полная выкачка")
-                }
+                }) { Text("Полная выкачка") }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showReferencesDialog = false
                     referenceSyncViewModel.requestDeltaSync()
-                }) {
-                    Text("Инкрементальная загрузка сейчас")
-                }
+                }) { Text("Инкрементальная загрузка сейчас") }
             }
         )
     }
@@ -138,119 +122,135 @@ fun TerminalNavHost() {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(
+                drawerContainerColor = OmegaColors.Surface
+            ) {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = "АСОП Терминал",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
-                )
-                Text(
-                    text = "ID: ${terminalInfo?.id ?: terminalId ?: "—"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 28.dp)
-                )
-                Text(
-                    text = "Серийный: ${terminalViewModel.androidId}",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 4.dp)
-                )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                NavigationDrawerItem(
-                    label = { Text("Сертификат") },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        showCertDialog = true
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        text = "АСОП Терминал",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = OmegaColors.Ink,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    )
+                    Text(
+                        text = "ID: ${terminalInfo?.id ?: terminalId ?: "—"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OmegaColors.InkMuted,
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                    Text(
+                        text = "Серийный: ${terminalViewModel.androidId}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OmegaColors.InkMuted,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp, horizontal = 20.dp),
+                        color = OmegaColors.Background
+                    )
+
+                    DrawerGroup("Терминал") {
+                        DrawerItem(
+                            icon = Icons.Default.Settings,
+                            label = "Сертификат",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                showCertDialog = true
+                            }
+                        )
+                        DrawerItem(
+                            icon = Icons.Default.Assignment,
+                            label = "Регистрация терминала",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                if (terminalId == null) navController.navigate("provisioning")
+                                else navController.navigate("registration")
+                            }
+                        )
                     }
-                )
-                NavigationDrawerItem(
-                    label = { Text("Регистрация терминала") },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        if (terminalId == null) {
-                            navController.navigate("provisioning")
-                        } else {
-                            navController.navigate("registration")
-                        }
+
+                    DrawerGroup("Карты") {
+                        DrawerItem(
+                            icon = Icons.Default.Contactless,
+                            label = "Прочитать карту",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                navController.navigate("card-read")
+                            }
+                        )
+                        DrawerItem(
+                            icon = Icons.Default.AddCard,
+                            label = "Активация карт",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                navController.navigate("card-activation")
+                            }
+                        )
+                        DrawerItem(
+                            icon = Icons.Default.CardMembership,
+                            label = "Пополнить карту",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                navController.navigate("top-up")
+                            }
+                        )
                     }
-                )
-                NavigationDrawerItem(
-                    label = { Text("Прочитать карту") },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        navController.navigate("card-read")
+
+                    DrawerGroup("Смена и рейс") {
+                        DrawerItem(
+                            icon = Icons.Default.PlayCircle,
+                            label = "Открыть смену",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                navController.navigate("open-shift")
+                            }
+                        )
+                        DrawerItem(
+                            icon = Icons.Default.DirectionsBus,
+                            label = "Открыть рейс",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                navController.navigate("open-trip")
+                            }
+                        )
+                        DrawerItem(
+                            icon = Icons.AutoMirrored.Filled.Logout,
+                            label = "Закрыть смену",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                navController.navigate("close-shift")
+                            }
+                        )
+                        DrawerItem(
+                            icon = Icons.Default.ConfirmationNumber,
+                            label = "Закрыть рейс",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                navController.navigate("close-trip")
+                            }
+                        )
                     }
-                )
-                NavigationDrawerItem(
-                    label = { Text("Активация карт") },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        navController.navigate("card-activation")
+
+                    DrawerGroup("Справочники") {
+                        DrawerItem(
+                            icon = Icons.Default.Download,
+                            label = "Загрузить справочники",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                showReferencesDialog = true
+                            }
+                        )
+                        DrawerItem(
+                            icon = if (deltaJobsEnabled) Icons.Default.PauseCircle else Icons.Default.PlayCircle,
+                            label = if (deltaJobsEnabled) "Остановить инкрементальную загрузку" else "Запустить инкрементальную загрузку",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                referenceSyncViewModel.toggleDeltaJobs()
+                            }
+                        )
                     }
-                )
-                NavigationDrawerItem(
-                    label = { Text("Пополнить карту") },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        navController.navigate("top-up")
-                    }
-                )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                NavigationDrawerItem(
-                    label = { Text("Открыть смену") },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        navController.navigate("open-shift")
-                    }
-                )
-                NavigationDrawerItem(
-                    label = { Text("Открыть рейс") },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        navController.navigate("open-trip")
-                    }
-                )
-                NavigationDrawerItem(
-                    label = { Text("Закрыть смену") },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        navController.navigate("close-shift")
-                    }
-                )
-                NavigationDrawerItem(
-                    label = { Text("Закрыть рейс") },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        navController.navigate("close-trip")
-                    }
-                )
-                NavigationDrawerItem(
-                    label = { Text("Загрузить справочники") },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        showReferencesDialog = true
-                    }
-                )
-                NavigationDrawerItem(
-                    label = { Text(if (deltaJobsEnabled) "Остановить инкрементальную загрузку" else "Запустить инкрементальную загрузку") },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        referenceSyncViewModel.toggleDeltaJobs()
-                    }
-                )
-                Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(24.dp))
                 }
             }
         }
@@ -258,14 +258,16 @@ fun TerminalNavHost() {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("АСОП") },
+                    title = { Text("АСОП Терминал", style = MaterialTheme.typography.titleLarge) },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Default.Menu, contentDescription = "Меню")
+                            Icon(Icons.Default.Menu, contentDescription = "Меню", tint = OmegaColors.Ink)
                         }
-                    }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = OmegaColors.Surface)
                 )
-            }
+            },
+            containerColor = OmegaColors.Background
         ) { paddingValues ->
             NavHost(
                 navController = navController,
@@ -299,7 +301,9 @@ fun TerminalNavHost() {
                     )
                 }
                 composable("main") {
-                    MainScreen()
+                    MainScreen(
+                        onOpenShift = { navController.navigate("open-shift") }
+                    )
                 }
                 composable("card-read") {
                     CardReadScreen(
@@ -316,7 +320,12 @@ fun TerminalNavHost() {
                         }
                     ) {
                         CardActivationScreen(
-                            onBack = { navController.popBackStack() }
+                            onBack = { navController.popBackStack() },
+                            onNavigateHome = {
+                                navController.navigate("main") {
+                                    popUpTo(0) { inclusive = true }
+                                }
+                            }
                         )
                     }
                 }
@@ -334,7 +343,6 @@ fun TerminalNavHost() {
                         )
                     }
                 }
-                // Промпт 011: сессионные экрана
                 composable("open-shift") {
                     val context = LocalContext.current
                     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -378,4 +386,41 @@ fun TerminalNavHost() {
             }
         }
     }
+}
+
+@Composable
+private fun DrawerGroup(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = OmegaColors.InkMuted,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+        )
+        content()
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun DrawerItem(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    NavigationDrawerItem(
+        icon = { Icon(icon, contentDescription = null, tint = OmegaColors.Ink) },
+        label = { Text(label, color = OmegaColors.Ink) },
+        selected = false,
+        onClick = onClick,
+        modifier = Modifier.padding(horizontal = 12.dp),
+        colors = NavigationDrawerItemDefaults.colors(
+            unselectedContainerColor = OmegaColors.Surface,
+            unselectedTextColor = OmegaColors.Ink,
+            unselectedIconColor = OmegaColors.Ink
+        )
+    )
 }

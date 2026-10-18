@@ -79,6 +79,27 @@ class TopUpViewModel(
         state = UiState()
     }
 
+    /** Подготовить следующий платёж без повторной авторизации дистрибьютора. */
+    fun resetForNextPayment() {
+        passengerSession?.close()
+        passengerSession = null
+        state = state.copy(
+            step = Step.METHOD,
+            message = "Введите сумму и выберите способ оплаты",
+            method = null,
+            amount = null,
+            payStatus = null,
+            payError = null,
+            passengerCardId = null,
+            passengerUid = null,
+            passengerTrips = null,
+            newTrips = null,
+            lastAmount = null,
+            acqReference = null,
+            fiscalQr = null
+        )
+    }
+
     fun onTag(tag: Tag) {
         Log.i("TopUp", "onTag step=${state.step} techs=${tag.techList.toList()}")
         when (state.step) {

@@ -1,22 +1,30 @@
 package ru.asop.terminal.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ru.asop.terminal.R
+import ru.asop.terminal.ui.components.OmegaButton
+import ru.asop.terminal.ui.components.StatusBanner
+import ru.asop.terminal.ui.components.BannerKind
+import ru.asop.terminal.ui.theme.OmegaColors
 
 @Composable
 fun WelcomeScreen(
@@ -27,40 +35,53 @@ fun WelcomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .background(OmegaColors.Background)
+            .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Icon(
-            imageVector = Icons.Default.Warning,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.height(72.dp)
-        )
-        Spacer(Modifier.height(24.dp))
-        Text(
-            text = if (terminalRegistered) "Добро пожаловать" else "Терминал не зарегистрирован",
-            style = MaterialTheme.typography.headlineMedium,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = if (terminalRegistered) {
-                "Терминал зарегистрирован и готов к работе.\n\nНажмите кнопку, чтобы перейти в приложение."
-            } else {
-                "Для работы с приложением необходимо выпустить сертификат и зарегистрировать терминал.\n\nНажмите кнопку ниже, чтобы начать."
-            },
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(32.dp))
-        Button(onClick = {
-            if (terminalRegistered) onNavigateToMain() else onNavigateToCertificate()
-        }) {
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.il_scan),
+                contentDescription = null,
+                modifier = Modifier.size(180.dp)
+            )
+            Spacer(Modifier.height(32.dp))
             Text(
-                text = if (terminalRegistered) "Войти" else "Настроить сертификат",
-                style = MaterialTheme.typography.titleMedium
+                text = "АСОП Терминал",
+                style = MaterialTheme.typography.displayMedium,
+                color = OmegaColors.Ink,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = if (terminalRegistered) {
+                    "Терминал зарегистрирован и готов к работе"
+                } else {
+                    "Программа для терминалов АСОП"
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = OmegaColors.InkSecondary,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(20.dp))
+            StatusBanner(
+                text = if (terminalRegistered) "Терминал зарегистрирован" else "Требуется настройка",
+                kind = if (terminalRegistered) BannerKind.Success else BannerKind.Info,
+                modifier = Modifier.fillMaxWidth()
             )
         }
+
+        OmegaButton(
+            text = if (terminalRegistered) "Войти" else "Начать настройку",
+            onClick = {
+                if (terminalRegistered) onNavigateToMain() else onNavigateToCertificate()
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

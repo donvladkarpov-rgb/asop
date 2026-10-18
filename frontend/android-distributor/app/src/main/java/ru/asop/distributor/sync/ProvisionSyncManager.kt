@@ -49,6 +49,13 @@ class ProvisionSyncManager(
         Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
 
     /** Полный цикл: certify (при отсутствии) → register → sync keys/tariffs. */
+    private fun providerId(serial: String): String {
+        val base = BuildConfig.PAYMENT_PROVIDER_ID.ifBlank { "MOCK" }
+        // Уникальный provider на терминал: иначе uq_distributor_terminals_provider_id ломает
+        // регистрацию второго дистрибьютора/приложения с тем же base-провайдером.
+        return "$base-${serial.takeLast(6)}"
+    }
+
     suspend fun registerAndSync(): Result {
         try {
             val serial = getAndroidId().ifBlank { return Result.Fail("ANDROID_ID пуст") }
@@ -57,15 +64,16 @@ class ProvisionSyncManager(
                 return Result.Fail("Не выбран дистрибьютор — выберите регион и дистрибьютора")
             }
             store.setSerial(serial)
-            provision(serial, distributorId)
-            return registerAndPull(serial, distributorId)
+            val pid = providerId(serial)
+            provision(serial, distributorId, pid)
+            return registerAndPull(serial, distributorId, pid)
         } catch (e: Exception) {
             Log.w(TAG, "registerAndSync error: ${e.message}")
             return Result.Fail(e.message ?: "Unknown error")
         }
     }
 
-    private suspend fun provision(serial: String, distributorId: String) {
+    private suspend fun provision(serial: String, distributorId: String, pid: String) {
         if (certManager.hasCertificate()) return
         if (!certManager.hasKeyPair()) certManager.generateKeyPair()
 
@@ -76,7 +84,7 @@ class ProvisionSyncManager(
                 terminalModel = "Feitian F20",
                 distributor = true,
                 cardsDistributorId = distributorId,
-                paymentProviderId = BuildConfig.PAYMENT_PROVIDER_ID.ifBlank { null },
+                paymentProviderId = pid,
                 publicKeyBase64 = certManager.getPublicKeyBase64()
             )
         )
@@ -114,14 +122,14 @@ class ProvisionSyncManager(
         throw IllegalStateException("cert-sign timeout")
     }
 
-    private suspend fun registerAndPull(serial: String, distributorId: String): Result {
+    private suspend fun registerAndPull(serial: String, distributorId: String, pid: String): Result {
         val reg = syncApi.register(
             DistributorRegisterRequest(
                 terminalSerial = serial,
                 terminalNumber = serial.takeLast(6),
                 terminalModel = "Feitian F20",
                 cardsDistributorId = distributorId,
-                paymentProviderId = BuildConfig.PAYMENT_PROVIDER_ID
+                paymentProviderId = pid
             )
         )
         if (!reg.isSuccessful) {

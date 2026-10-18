@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Phone body -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M20,4h24c2.2,0 4,1.8 4,4v48c0,2.2 -1.8,4 -4,4H20c-2.2,0 -4,-1.8 -4,-4V8c0,-2.2 1.8,-4 4,-4zM22,10h20v40H22V10zM26,6h12v2H26V6z" />
+    <!-- NFC waves above phone -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18,18c6,-6 22,-6 28,0l1.5,-1.5c-7,-7 -24,-7 -31,0z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M23,23c4,-4 14,-4 18,0l1.5,-1.5c-5,-5 -16,-5 -21,0z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M28,28c2,-2 6,-2 8,0l1.5,-1.5c-3,-3 -8,-3 -11,0z" />
+</vector>

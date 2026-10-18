@@ -5,18 +5,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -35,19 +38,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import ru.asop.terminal.R
 import ru.asop.terminal.nfc.TonePlayer
+import ru.asop.terminal.ui.components.NfcWavesIcon
+import ru.asop.terminal.ui.components.OmegaButton
+import ru.asop.terminal.ui.components.OmegaCard
+import ru.asop.terminal.ui.components.OmegaOutlinedButton
+import ru.asop.terminal.ui.components.StatusBanner
+import ru.asop.terminal.ui.components.BannerKind
+import ru.asop.terminal.ui.theme.OmegaColors
 
-/**
- * Промпт 011: «Открыть рейс». Driver tap auth → cascade (TID → Vehicle → Route → Path)
- * dropdowns из локальной Room `reference_rows`. Все отфильтрованы по carrierId
- * текущей открытой смены / авторизованной карты (front-end filter не строгий,
- * server-side validate через X-Carrier-Id / ownership).
- */
 @Composable
 fun OpenTripScreen(
     onConfirmed: () -> Unit,
@@ -69,10 +75,6 @@ fun OpenTripScreen(
     )
 }
 
-/**
- * 4 dropdowns для выбора: TID (опц.) → Vehicle → Route → Path.
- * Каскад: после выбора Route — список Paths перезагружается по routeId.
- */
 @Composable
 fun TripCascadePicker(
     state: SessionFlowViewModel.State,
@@ -85,213 +87,204 @@ fun TripCascadePicker(
 
     val isPassengerMode = state.kind == SessionFlowViewModel.FlowKind.TAP_PASSENGER
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            if (isPassengerMode && state.openTrip != null) {
-                // Промпт 014: режим ожидания пассажиров — контекст рейса (маршрут +
-                // водитель) + большой круг + галочка/крест
-                val now = System.currentTimeMillis()
-                val showResult = state.validationResultTime > 0 &&
-                    (now - state.validationResultTime) < 2500
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // Промпт 014+: контекст рейса — наименование маршрута и имя водителя
-                    state.passengerRouteLabel?.let { route ->
-                        Text(
-                            "Маршрут: $route",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    state.passengerDriverLabel?.let { driver ->
-                        Text(
-                            "Водитель: $driver",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    // Промпт 016 §3.6: статус handoff'а банковской карты.
-                    state.bankPayment?.let { bp ->
-                        Spacer(Modifier.height(8.dp))
-                        val bankText: String
-                        val bankColor: Color
-                        when (bp.phase) {
-                            SessionFlowViewModel.BankPaymentPhase.REQUESTED,
-                            SessionFlowViewModel.BankPaymentPhase.PROCESSING -> {
-                                bankColor = MaterialTheme.colorScheme.primary
-                                bankText = "Оплата банковской картой… приложите карту к эквайеру повторно"
-                            }
-                            SessionFlowViewModel.BankPaymentPhase.SUCCESS -> {
-                                bankColor = Color(0xFF4CAF50)
-                                bankText = buildString {
-                                    append("Оплачено")
-                                    if (bp.amount > 0) append(": %.2f ₽".format(bp.amount))
-                                    bp.maskedPan?.let { append(" · карта $it") }
-                                    bp.acqReference?.let { append(" · $it") }
-                                }
-                            }
-                            SessionFlowViewModel.BankPaymentPhase.FAILED -> {
-                                bankColor = Color(0xFFF44336)
-                                bankText = bp.errorMessage ?: "Оплата не прошла"
-                            }
-                            SessionFlowViewModel.BankPaymentPhase.NONE -> {
-                                bankColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                bankText = ""
-                            }
-                        }
-                        if (bankText.isNotEmpty()) {
-                            Text(
-                                bankText,
-                                color = bankColor,
-                                fontWeight = FontWeight.SemiBold,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                    // Промпт 017 §10: QR фискального чека. Появляется сразу после успешной
-                    // оплаты (receiptId сгенерирован офлайн), живёт ~3 с; NFC-чтение на это
-                    // время приостановлено (см. SessionFlowViewModel.State.nfcBlocked).
-                    state.fiscalQr?.let { qr ->
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            "Фискальный чек",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        FiscalQrImage(url = qr.url)
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Чек: ${qr.receiptId.take(8)}…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (showResult && state.validationResult != null) {
-                            val isOk = state.validationResult!!
-                            val color = if (isOk) Color(0xFF4CAF50) else Color(0xFFF44336)
-                            val icon = if (isOk) "✓" else "✗"
-                            Box(
-                                modifier = Modifier
-                                    .size(120.dp)
-                                    .background(color, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(icon, color = Color.White, fontSize = 48.sp)
-                            }
-                            Text(
-                                if (isOk) "Принято" else "Отказ",
-                                color = color, fontWeight = FontWeight.Bold
-                            )
-                            state.validationDetail?.let { detail ->
-                                Text(
-                                    detail,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(120.dp)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("⟳", fontSize = 48.sp,
-                                    color = MaterialTheme.colorScheme.primary)
-                            }
-                            Text("Ждите карту пассажира",
-                                style = MaterialTheme.typography.titleMedium)
-                            Text("или карту водителя для выхода",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Text("Валидаций: ${state.tripPayments.size}",
-                            style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-            } else {
-                Text("Параметры рейса", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-
-                // TID банковского эквайринга (обязателен — промпт 016 §3.1.7: все платежи/льготы
-                // рейса вешаются на TID, введённый водителем; фискализация резолвит перевозчика по нему)
+    if (isPassengerMode && state.openTrip != null) {
+        PassengerModeContent(state = state)
+    } else {
+        OmegaCard(title = "Параметры рейса") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DropdownRow(
-                    label = "TID эквайринга *",
+                    label = "TID эквайринга",
+                    required = true,
                     rows = tids,
                     payloadParser = ::parseTidPayload,
                     selectedId = state.tripTidId,
                     onPick = { id, label -> viewModel.setTripTid(id, label) }
                 )
                 if (tids.isEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Для перевозчика нет действующих TID. Обновите справочники (дельта/полная выкачка).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    StatusBanner(
+                        text = "Для перевозчика нет действующих TID. Обновите справочники.",
+                        kind = BannerKind.Warning
                     )
                 }
-
-                // Vehicle (обязательно)
                 DropdownRow(
-                    label = "Транспортное средство *",
+                    label = "Транспортное средство",
+                    required = true,
                     rows = vehicles,
                     payloadParser = ::parseVehiclePayload,
                     selectedId = state.tripVehicleId,
                     onPick = { id, label -> viewModel.setTripVehicle(id, label) }
                 )
-
-                // Route (обязательно — задаёт список Paths)
                 DropdownRow(
-                    label = "Маршрут *",
+                    label = "Маршрут",
+                    required = true,
                     rows = routes,
                     payloadParser = ::parseRoutePayload,
                     selectedId = state.tripRouteId,
                     onPick = { id, label -> viewModel.setTripRoute(id, label) }
                 )
-
-            // Path (обязательно)
-            DropdownRow(
-                label = "Путь следования *",
-                rows = paths,
-                payloadParser = ::parsePathPayload,
-                selectedId = state.tripPathId,
-                onPick = { id, label -> viewModel.setTripPath(id, label) },
-                disabled = state.tripRouteId == null
-            )
-
-            } // end else
-            if (state.tripRouteId == null && routes.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Сначала выберите маршрут (он определяет список путей).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                DropdownRow(
+                    label = "Путь следования",
+                    required = true,
+                    rows = paths,
+                    payloadParser = ::parsePathPayload,
+                    selectedId = state.tripPathId,
+                    onPick = { id, label -> viewModel.setTripPath(id, label) },
+                    disabled = state.tripRouteId == null
                 )
+                if (state.tripRouteId == null && routes.isNotEmpty()) {
+                    Text(
+                        "Сначала выберите маршрут — он определяет список путей.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OmegaColors.InkSecondary
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
+private fun PassengerModeContent(state: SessionFlowViewModel.State) {
+    val now = System.currentTimeMillis()
+    val showResult = state.validationResultTime > 0 && (now - state.validationResultTime) < 2500
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        state.passengerRouteLabel?.let { route ->
+            Text(
+                "Маршрут: $route",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = OmegaColors.Ink
+            )
+        }
+        state.passengerDriverLabel?.let { driver ->
+            Text(
+                "Водитель: $driver",
+                style = MaterialTheme.typography.bodyLarge,
+                color = OmegaColors.InkSecondary
+            )
+        }
+
+        state.bankPayment?.let { bp ->
+            Spacer(Modifier.height(10.dp))
+            val (bankText, bankColor) = when (bp.phase) {
+                SessionFlowViewModel.BankPaymentPhase.REQUESTED,
+                SessionFlowViewModel.BankPaymentPhase.PROCESSING ->
+                    "Оплата банковской картой…" to OmegaColors.Primary
+                SessionFlowViewModel.BankPaymentPhase.SUCCESS ->
+                    buildString {
+                        append("Оплачено")
+                        if (bp.amount > 0) append(": %.2f ₽".format(bp.amount))
+                        bp.maskedPan?.let { append(" · карта $it") }
+                    } to OmegaColors.Success
+                SessionFlowViewModel.BankPaymentPhase.FAILED ->
+                    (bp.errorMessage ?: "Оплата не прошла") to OmegaColors.Error
+                SessionFlowViewModel.BankPaymentPhase.NONE -> "" to OmegaColors.InkSecondary
+            }
+            if (bankText.isNotEmpty()) {
+                Text(
+                    bankText,
+                    color = bankColor,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        }
+
+        state.fiscalQr?.let { qr ->
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Фискальный чек",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = OmegaColors.Ink
+            )
+            Spacer(Modifier.height(8.dp))
+            FiscalQrImage(url = qr.url)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Чек: ${qr.receiptId.take(8)}…",
+                style = MaterialTheme.typography.bodySmall,
+                color = OmegaColors.InkMuted
+            )
+        }
+
+        Spacer(Modifier.height(32.dp))
+        val isBankPaymentProcessing = state.bankPayment?.phase == SessionFlowViewModel.BankPaymentPhase.REQUESTED ||
+            state.bankPayment?.phase == SessionFlowViewModel.BankPaymentPhase.PROCESSING
+
+        if (isBankPaymentProcessing) {
+            Box(
+                modifier = Modifier
+                    .size(160.dp)
+                    .background(OmegaColors.BlueSoft, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = OmegaColors.Primary, modifier = Modifier.size(72.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+        } else if (showResult && state.validationResult != null) {
+            val isOk = state.validationResult!!
+            val color = if (isOk) OmegaColors.Success else OmegaColors.Error
+            Box(
+                modifier = Modifier
+                    .size(160.dp)
+                    .background(color, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isOk) Icons.Default.Check else Icons.Default.Close,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(72.dp)
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                if (isOk) "Принято" else "Отказ",
+                style = MaterialTheme.typography.headlineMedium,
+                color = color,
+                fontWeight = FontWeight.Bold
+            )
+            state.validationDetail?.let { detail ->
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    color = OmegaColors.Ink
+                )
+            }
+        } else {
+            NfcWavesIcon(size = 160)
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Ждите карту пассажира",
+                style = MaterialTheme.typography.headlineSmall,
+                color = OmegaColors.Ink
+            )
+            Text(
+                "или карту водителя для выхода",
+                style = MaterialTheme.typography.bodyLarge,
+                color = OmegaColors.InkSecondary
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "Валидаций: ${state.tripPayments.size}",
+            style = MaterialTheme.typography.titleMedium,
+            color = OmegaColors.InkSecondary
+        )
+    }
+}
+
+@Composable
 private fun DropdownRow(
     label: String,
+    required: Boolean = false,
     rows: List<String>,
     payloadParser: (String) -> Pair<String, String>,
     selectedId: String?,
@@ -300,21 +293,36 @@ private fun DropdownRow(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val items: List<Pair<String, String>> = remember(rows) {
-        rows.mapNotNull { json ->
-            runCatching { payloadParser(json) }.getOrNull()
-        }
+        rows.mapNotNull { json -> runCatching { payloadParser(json) }.getOrNull() }
     }
     val selectedLabel: String = items.firstOrNull { it.first == selectedId }?.second ?: "—"
 
-    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Column {
+        Text(
+            text = label + if (required) " *" else "",
+            style = MaterialTheme.typography.bodyMedium,
+            color = OmegaColors.InkSecondary
+        )
+        Spacer(Modifier.height(4.dp))
         OutlinedButton(
             onClick = { if (!disabled) expanded = true },
             enabled = !disabled,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                if (disabled) OmegaColors.InkMuted.copy(alpha = 0.2f) else OmegaColors.InkMuted.copy(alpha = 0.25f)
+            ),
+            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                containerColor = OmegaColors.Surface,
+                contentColor = OmegaColors.Ink,
+                disabledContentColor = OmegaColors.InkMuted
+            )
         ) {
             Text(
-                text = "$label: $selectedLabel",
-                modifier = Modifier.weight(1f)
+                text = selectedLabel,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge
             )
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
@@ -330,7 +338,7 @@ private fun DropdownRow(
                     DropdownMenuItem(
                         text = { Text(lbl) },
                         trailingIcon = if (id == selectedId) {
-                            { Icon(Icons.Default.Check, contentDescription = null) }
+                            { Icon(Icons.Default.Check, contentDescription = null, tint = OmegaColors.Primary) }
                         } else null,
                         onClick = {
                             onPick(id, lbl)
@@ -374,10 +382,6 @@ private fun parsePathPayload(json: String): Pair<String, String> {
     return id to name
 }
 
-/**
- * Промпт 017 §10: QR-код фискального чека. Картинка рендерится локально из URL через
- * ZXing (без сети) — fiscalUrl строится офлайн по receiptId.
- */
 @Composable
 private fun FiscalQrImage(url: String) {
     val bitmap = remember(url) {
@@ -413,7 +417,7 @@ private fun FiscalQrImage(url: String) {
         Text(
             url,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
+            color = OmegaColors.Error,
             textAlign = TextAlign.Center
         )
     }
