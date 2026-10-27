@@ -31,6 +31,7 @@ const contractorItems = [
   { to: '/cards-distributors', label: 'Дистрибьюторы карт', icon: '📦' },
   { to: '/contracts', label: 'Договоры', icon: '📄' },
   { to: '/fiscalization', label: 'Фискализация', icon: '🧾' },
+  { to: '/audit-tasks', label: 'Задания КРС', icon: '🔍' },
   { to: '/contract-routes', label: 'Связи договор-маршрут', icon: '🔗' },
 ];
 

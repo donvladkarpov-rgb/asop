@@ -618,6 +618,53 @@ message CarrierFiscalizersRow {
   int64  version = 12;         // delta watermark
 }
 
+// Задания КРС (ASOP_AUDIT_TASKS) — промпт 020.
+message AuditTasksRow {
+  string task_id = 1;            // UUIDv7
+  string task_number = 2;
+  string issuer_type = 3;        // ORGANIZER | CARRIER
+  string organizer_id = 4;       // UUID или пусто
+  string carrier_id = 5;         // UUID или пусто
+  string assigned_audit_service_id = 6;
+  string route_id = 7;           // UUID или пусто
+  string path_ids = 8;           // JSON-массив UUID путей или пусто
+  string task_start_date = 9;    // RFC3339
+  string task_end_date = 10;     // RFC3339 или пусто
+  string status = 11;            // DRAFT | ASSIGNED | OPEN | IN_PROGRESS | CLOSED | CANCELLED
+  string description = 12;       // или пусто
+  string created_at = 13;        // RFC3339
+  string updated_at = 14;        // RFC3339
+  string deleted_at = 15;        // RFC3339 или пусто
+  int64  version = 16;           // delta watermark
+}
+
+// Бригады КРС (ASOP_AUDIT_BRIGADES) — промпт 020.
+message AuditBrigadesRow {
+  string brigade_id = 1;         // UUIDv7
+  string task_id = 2;
+  string foreman_user_id = 3;    // UUID или пусто
+  string brigade_status = 4;     // FORMING | ACTIVE | COMPLETED | CANCELLED
+  string started_at = 5;         // RFC3339 или пусто
+  string closed_at = 6;          // RFC3339 или пусто
+  string created_at = 7;         // RFC3339
+  string updated_at = 8;         // RFC3339
+  string deleted_at = 9;         // RFC3339 или пусто
+  int64  version = 10;           // delta watermark
+}
+
+// Члены бригад КРС (ASOP_AUDIT_BRIGADE_MEMBERS) — промпт 020.
+message AuditBrigadeMembersRow {
+  string member_id = 1;          // UUIDv7
+  string brigade_id = 2;
+  string user_id = 3;
+  string role = 4;               // FOREMAN | CONTROLLER
+  string device_serial = 5;      // ANDROID_ID или пусто
+  string created_at = 6;         // RFC3339
+  string updated_at = 7;         // RFC3339
+  string deleted_at = 8;         // RFC3339 или пусто
+  int64  version = 9;            // delta watermark
+}
+
 // Один дельта-чанк: записи из разных таблиц + метаданные чанка.
 message DeltaChunk {
   repeated RegionsRow asop_regions = 1;
@@ -667,6 +714,9 @@ message DeltaChunk {
   repeated TerminalProfilesRow asop_terminal_profiles = 45;
   repeated FiscalizersRow asop_fiscalizers = 46;
   repeated CarrierFiscalizersRow asop_carrier_fiscalizers = 47;
+  repeated AuditTasksRow asop_audit_tasks = 48;
+  repeated AuditBrigadesRow asop_audit_brigades = 49;
+  repeated AuditBrigadeMembersRow asop_audit_brigade_members = 50;
   int32 chunk_index = 90;
   int32 total_chunks = 91;
   string event_id = 92;
@@ -720,4 +770,7 @@ message AuditServicesFile { repeated AuditServicesRow rows = 1; }
 message TerminalProfilesFile { repeated TerminalProfilesRow rows = 1; }
 message FiscalizersFile { repeated FiscalizersRow rows = 1; }
 message CarrierFiscalizersFile { repeated CarrierFiscalizersRow rows = 1; }
+message AuditTasksFile { repeated AuditTasksRow rows = 1; }
+message AuditBrigadesFile { repeated AuditBrigadesRow rows = 1; }
+message AuditBrigadeMembersFile { repeated AuditBrigadeMembersRow rows = 1; }
 

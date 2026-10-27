@@ -933,3 +933,71 @@ FK: fk_gps_vehicle→ASOP_VEHICLES (CASCADE), fk_gps_path→ASOP_PATHS, fk_gps_s
 **Z отчёт (дистрибьюторы)** (`DistributorZReportRepository`, реестр фискальных чеков дистрибьюторов): строка = один чек `ASOP_FISCAL_RECEIPTS.SOURCE='DISTRIBUTOR'` (JOIN `ASOP_CARDS_DISTRIBUTORS`). Колонки: дистрибьютор (название+ИНН), № чека, ФП (`FISCAL_SIGN`), дата/время (`CREATED_AT`), сумма (`AMOUNT`), способ оплаты (**наличные** = `ACQ_REFERENCE IS NULL`, **банковская карта** = `IS NOT NULL`), статус. Итоги `DistributorZReportTotals { receiptsCount, cashCount/cashSum, bankCount/bankSum, totalSum }`. Фильтры: период + `cardsDistributorId`. Веб: страница с одной таблицей + итоги; Excel — листы «Чеки»/«Итоги». **Важно**: сумма чека хранится в `ASOP_FISCAL_RECEIPTS.AMOUNT` (добавлена в этой фиче — до неё `RECEIPT_DATA` содержал только description, amount терялся).
 
 Веб: `api/reports.ts` + `api/reports-shifts.ts` + `api/reports-benefit.ts` + `api/reports-shift-list.ts` + `api/reports-z-report.ts` + `api/reports-distributor-z.ts`, страницы в `pages/reports/` (`TripRegistrationReportPage`/`ShiftReportPage`/`BenefitReportPage`/`ShiftListReportPage`/`ZReportPage`/`DistributorZReportPage`), общее `columns.ts` (`REPORT_COLUMNS`/`SHIFT_REPORT_COLUMNS`/`BENEFIT_REPORT_COLUMNS`/`SHIFT_LIST_REPORT_COLUMNS`/`Z_REPORT_COLUMNS`/`Z_REPORT_SEGMENT_COLUMNS`/`DISTRIBUTOR_Z_REPORT_COLUMNS`, `formatPct`) и `excelXml.ts` (SpreadsheetML-выгрузка, листы «Строки»+«Итоги», `downloadExcelXml`/`downloadShiftExcelXml`/`downloadBenefitExcelXml`/`downloadShiftListExcelXml`/`downloadZReportExcelXml`/`downloadDistributorZReportExcelXml`). Все шесть страниц: `filters-panel`/`filters-row`/`field`, кнопка «Построить отчёт» + «Выгрузить в Excel», `report-summary`/`report-totals`, `applied`-состояние не сбрасывается при смене фильтров (авто-refetch после первого построения). Демо-данные — `infrastructure/docker/seed-data-report-demo.sql`.
+
+## КРС-приложение (промпт 020 / 020.1)
+
+Android-приложение для контролёров КРС (`frontend/android-krs`, standalone Gradle-сборка, composite `android-nfc`) получает данные рейса с терминала по **NFC + Bluetooth Classic handover** и выполняет offline-проверки пассажирских карт.
+
+**Промпт 020.1** — рефакторинг: VCM1-only, вход по карте КРС-сотрудника, исправлены критические баги handover, backend-таблицы `ASOP_AUDIT_TASK_PATHS`/`ASOP_AUDIT_INSPECTION_DETAILS`, DB-фильтрация, валидация статусов.
+
+### Архитектура handover
+
+```
+Android KRS (controller)  ←── NFC APDU ──►  Android Terminal (Feitian F20)
+       │                                        │
+       └──── Bluetooth RFCOMM (encrypted) ──────┘
+```
+
+- **Терминал** (`frontend/android-terminal`):
+  - `krs/KrsDataHostApduService` — HCE-сервис с AID `A000000527200101`, отдаёт `deviceNamePrefix` + RFCOMM port + session token (**без MAC**, т.к. `BluetoothAdapter.getAddress()` возвращает `02:00:00:00:00:00` на Android 10+).
+  - `krs/KrsBluetoothServer` — RFCOMM server на UUID `A0B0C0D0-0000-1000-8000-00805F9B34FB`, `withTimeoutOrNull(30_000)` на accept, отправляет JSON payload с рейсом/оплатами (AES-GCM, ключ `SHA-256(token)`).
+  - `krs/KrsHandoverManager.verifyAuth()` — проверяет `taskId`, роль, HMAC-SHA256 dev-подпись (±60 с), членство в бригаде конкретного задания (`ACTIVE`), `currentTrip.pathId ∈ task.pathIds`, чёрный список `controllerCardId`.
+  - `krs/KrsPayloadBuilder` — формирует payload из текущего `TRIP` + `SHIFT` + `transactions`, включая `blacklistsSnapshot`, `benefitsSnapshot`, `asopKeyMaterial`.
+  - `ui/screen/KrsHandoverScreen` — экран прогресса в drawer «Передать данные КРС».
+- **KRS-приложение** (`frontend/android-krs`):
+  - `ui/screen/LoginScreen.kt` — вход по NFC-tap карты контролёра (VCM1), identity сохраняется в `EncryptedSharedPreferences`.
+  - `nfc/KrsNfcReader` — reader mode, SELECT AID, GET BT INFO, отправка auth с `taskId`.
+  - `nfc/ControllerCardReader` — чтение своей карты КРС (VCM1).
+  - `nfc/PassengerCardReader` — чтение пассажирских VCM1-карт (sector 1, `cardId`, `bitmask`, `tripsLeft`, `entityUuid`).
+  - `bt/KrsBluetoothClient` — discovery терминала по `deviceNamePrefix` (`ASOP-TERM-*`), RFCOMM client, получает encrypted payload.
+  - `data/PassengerCheckUseCase` — offline-логика: blacklist → VCM1 `tripsLeft > 0` → fallback по `payments`.
+  - `data/Repository` — `EncryptedSharedPreferences` для identity, offline проверки + chunked upload inspections на сервер (≤50 checks за запрос).
+  - `db/AppDatabase` — Room: `checks`, `trip_snapshots`.
+  - UI: Login / Home / Check / Tasks (OMEGA-стиль).
+
+### Backend
+
+- `audit-service`: CRUD `audit-tasks`, `audit-brigades`, `audit-brigade-members`, `audit-inspections`; delta endpoints `/api/v1/audit/tasks/delta`, `/api/v1/audit/brigades/delta`, `/api/v1/audit/brigade-members/delta`.
+- Схема:
+  - `ASOP_AUDIT_TASK_PATHS` — пути задания (вынесены из JSON `pathIds`).
+  - `ASOP_AUDIT_INSPECTION_DETAILS` — детали проверенных пассажиров (вынесены из `metadata` JSONB).
+- `AuditService`: DB-фильтрация `listTasks`, валидация переходов статусов заданий/бригад, транзакционное сохранение путей и деталей.
+- `AuditCommandConsumer`: слушает `asop.audit.commands`, вызывает `AuditService.createTask()`, публикует `CommandResult` в `asop.audit.events`.
+- Proto: `AuditTasksRow`, `AuditBrigadesRow`, `AuditBrigadeMembersRow` + `DeltaChunk` поля 48/49/50.
+- `MasterRegistry`: `asop_audit_tasks`/`brigades`/`brigade_members` → audit-service.
+- Gateway: `AuditSyncController` (`/api/v1/sync/audit/**`, mTLS) + `PublicProxyController` (`/api/v1/public/audit/**`, API-key) для KRS-app.
+
+### Web-admin
+
+- Страница «Задания КРС» (`/audit-tasks`, `pages/AuditTasks.tsx`, `api/auditTasks.ts` + `api/auditInspections.ts`):
+  - вкладки «Задания», «Бригады», «Акты проверок»;
+  - форма задания с dropdown'ами `carrierId`, `routeId`, мультиселектом `pathIds`, dropdown `assignedAuditServiceId`;
+  - форма бригады с dropdown `taskId` и `foremanUserId`;
+  - детализация каждого акта проверки.
+
+### Сборка
+
+```bash
+./gradlew clean build                                            # backend
+./gradlew :android-terminal:app:clean :android-terminal:app:assembleDebug
+cd frontend/android-krs && ./gradlew :app:assembleDebug
+cd frontend/web-admin && npm run build
+```
+
+### Ограничения MVP
+
+- Подпись контролёра в KRS — HMAC-SHA256 dev-ключ (`krs-dev-sign-key`), в проде нужна подпись российской карты Микрон / mTLS.
+- Авторизация KRS-app — API-key (как passenger-app), не JWT/mTLS.
+- Для чтения карты КРС на входе используется dev/zero ASOP-ключ; в проде нужна защищённая доставка ключей в KRS-app.
+- Не реализованы отчёты по проверкам КРС.
+- Не протестировано на реальном Feitian F20 (риск параллельной работы HCE и FTSDK reader).

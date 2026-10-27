@@ -259,4 +259,40 @@ interface ReferenceRowDao {
         LIMIT 1
     """)
     suspend fun findAnyActiveTariff(): String?
+
+    // ===== Промпт 020.1: KRS handover =====
+
+    /** Бригада по taskId. payload: {brigadeId, taskId, foremanUserId, brigadeStatus, ...}. */
+    @Query("""
+        SELECT payload_json
+        FROM reference_rows
+        WHERE table_name = 'asop_audit_brigades'
+          AND deleted_at IS NULL
+          AND payload_json LIKE '%"taskId": "' || :taskId || '"%'
+        LIMIT 1
+    """)
+    suspend fun findBrigadeByTaskId(taskId: String): String?
+
+    /** Член бригады по brigadeId + userId. payload: {memberId, brigadeId, userId, role, ...}. */
+    @Query("""
+        SELECT payload_json
+        FROM reference_rows
+        WHERE table_name = 'asop_audit_brigade_members'
+          AND deleted_at IS NULL
+          AND payload_json LIKE '%"brigadeId": "' || :brigadeId || '"%'
+          AND payload_json LIKE '%"userId": "' || :userId || '"%'
+        LIMIT 1
+    """)
+    suspend fun findBrigadeMember(brigadeId: String, userId: String): String?
+
+    /** Чёрный список: проверить cardId или uid. */
+    @Query("""
+        SELECT payload_json
+        FROM reference_rows
+        WHERE table_name = 'asop_blacklists'
+          AND deleted_at IS NULL
+          AND (payload_json LIKE '%"cardId": "' || :cardId || '"%' OR payload_json LIKE '%"uid": "' || :uid || '"%')
+        LIMIT 1
+    """)
+    suspend fun findBlacklistEntry(cardId: String, uid: String): String?
 }

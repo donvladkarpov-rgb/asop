@@ -30,8 +30,11 @@ import ru.asop.terminal.db.dao.TransactionDao
 import ru.asop.terminal.db.dao.SyncMetaDao
 import ru.asop.terminal.db.dao.DeltaSyncJobDao
 import ru.asop.terminal.db.dao.ReferenceRowDao
+import ru.asop.terminal.db.SignatureVerifier
 import ru.asop.terminal.db.dao.TerminalKeyDao
 import ru.asop.terminal.db.dao.TripPaymentDao
+import ru.asop.terminal.krs.KrsHandoverManager
+import ru.asop.terminal.krs.KrsPayloadBuilder
 import ru.asop.terminal.BuildConfig
 import ru.asop.terminal.network.CertSignApi
 import ru.asop.terminal.network.GatewayApi
@@ -206,6 +209,33 @@ object AppModule {
     @Singleton
     fun provideNfcAdapter(@ApplicationContext context: Context): NfcAdapter? =
         NfcAdapter.getDefaultAdapter(context)
+
+    // --- KRS handover (промпт 020) ---
+
+    @Provides
+    @Singleton
+    fun provideKrsPayloadBuilder(
+        @ApplicationContext context: Context,
+        sessionDao: SessionDao,
+        transactionDao: TransactionDao,
+        referenceRowDao: ReferenceRowDao,
+        terminalKeyDao: TerminalKeyDao,
+        terminalKeyCryptor: TerminalKeyCryptor
+    ): KrsPayloadBuilder = KrsPayloadBuilder(
+        context,
+        sessionDao,
+        transactionDao,
+        referenceRowDao,
+        terminalKeyDao,
+        terminalKeyCryptor
+    )
+
+    @Provides
+    @Singleton
+    fun provideKrsHandoverManager(
+        payloadBuilder: KrsPayloadBuilder,
+        referenceRowDao: ReferenceRowDao
+    ): KrsHandoverManager = KrsHandoverManager(payloadBuilder, referenceRowDao)
 
     private fun trustAllTrustManager(): X509TrustManager = object : X509TrustManager {
         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}

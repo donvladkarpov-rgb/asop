@@ -56,6 +56,9 @@ class AuditCommandService(
                 taskNumber = request.taskNumber,
                 organizerId = request.organizerId,
                 carrierId = request.carrierId,
+                assignedAuditServiceId = request.assignedAuditServiceId,
+                routeId = request.routeId,
+                pathIds = request.pathIds,
                 description = request.description,
                 correlationId = correlationId
             )
@@ -68,7 +71,7 @@ class AuditCommandService(
                 event as Any
             )
             record.headers().add("X-Event-Id", eventId.toString().encodeToByteArray())
-            record.addContext(request.regionId, request.carrierId, request.timezone)
+            record.addContext(null, request.carrierId, request.timezone)
             record.addTerminalSeq(seq)
 
             eventService.createPending(eventId, KafkaTopic.AUDIT_COMMANDS)

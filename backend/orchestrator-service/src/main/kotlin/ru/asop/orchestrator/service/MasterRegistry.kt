@@ -80,7 +80,11 @@ class MasterRegistry {
             // Профили настроек терминалов (админка редактирует, синкаются терминалам)
             "asop_terminal_profiles" to admin("terminal-profiles"),
             // Словарь фискализаторов (code/name/base_api_url — не секреты)
-            "asop_fiscalizers" to admin("fiscalizers")
+            "asop_fiscalizers" to admin("fiscalizers"),
+            // Задания и бригады КРС (audit-service) — промпт 020
+            "asop_audit_tasks" to audit("audit/tasks"),
+            "asop_audit_brigades" to audit("audit/brigades"),
+            "asop_audit_brigade_members" to audit("audit/brigade-members")
         )
 
         // Пользовательские таблицы (user-service): фильтр по carrierId/regionId каскадом

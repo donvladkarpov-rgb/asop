@@ -6,12 +6,14 @@ import org.slf4j.LoggerFactory
 import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.kafka.core.reactive.ReactiveKafkaProducerTemplate
 import org.springframework.messaging.handler.annotation.Header
-import org.springframework.r2dbc.core.DatabaseClient
 import org.springframework.stereotype.Component
 import reactor.core.publisher.Mono
+import ru.asop.api.audit.dto.request.AuditTaskCreateRequest
 import ru.asop.common.kafka.KafkaTopic
 import ru.asop.common.watermark.WatermarkProcessor
 import ru.asop.common.watermark.impl.WatermarkProcessorImpl
+import ru.asop.audit.model.AuditTaskStatus
+import ru.asop.audit.service.AuditService
 import ru.asop.kafka.events.CommandResult
 import ru.asop.kafka.events.audit.AuditTaskCreatedEvent
 import java.time.Instant
@@ -19,9 +21,10 @@ import java.util.UUID
 
 @Component
 class AuditCommandConsumer(
-    private val db: DatabaseClient,
+    private val db: org.springframework.r2dbc.core.DatabaseClient,
     private val objectMapper: ObjectMapper,
-    private val kafkaTemplate: ReactiveKafkaProducerTemplate<String, Any>
+    private val kafkaTemplate: ReactiveKafkaProducerTemplate<String, Any>,
+    private val auditService: AuditService
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val watermark: WatermarkProcessor = WatermarkProcessorImpl(db, objectMapper)
@@ -46,7 +49,10 @@ class AuditCommandConsumer(
                     val event = objectMapper.treeToValue(node, AuditTaskCreatedEvent::class.java)
                     handleAuditTaskCreated(event, eventId, terminalId, seq, json)
                 }
-                else -> log.warn("Unknown audit event type: {}", eventType)
+                else -> {
+                    log.warn("Unknown audit event type: {}", eventType)
+                    publishFailed(eventId, "Unknown event type: $eventType")
+                }
             }
         } catch (e: Exception) {
             log.error("Failed to deserialize audit command: {}", e.message, e)
@@ -57,58 +63,40 @@ class AuditCommandConsumer(
     private fun handleAuditTaskCreated(event: AuditTaskCreatedEvent, eventId: UUID, terminalId: UUID?, seq: Long, rawJson: String) {
         log.info("Processing AuditTaskCreatedEvent: taskId={} seq={}", event.taskId, seq)
 
-        val taskId = event.taskId ?: UUID.randomUUID()
-        val issuerType = if (event.organizerId != null) "ORGANIZER" else "CARRIER"
-        val now = Instant.now()
+        val request = AuditTaskCreateRequest(
+            taskNumber = event.taskNumber,
+            assignedAuditServiceId = event.assignedAuditServiceId
+                ?: return publishFailed(eventId, "assignedAuditServiceId is required"),
+            issuerType = if (event.organizerId != null) "ORGANIZER" else "CARRIER",
+            organizerId = event.organizerId,
+            carrierId = event.carrierId,
+            routeId = event.routeId,
+            pathIds = event.pathIds,
+            taskStartDate = Instant.now(),
+            taskEndDate = null,
+            status = AuditTaskStatus.DRAFT.name,
+            description = event.description,
+            timezone = null
+        )
 
-        val sql = """INSERT INTO ASOP_AUDIT_TASKS
-            (TASK_ID, TASK_NUMBER, ISSUER_TYPE, ORGANIZER_ID, CARRIER_ID,
-             ASSIGNED_AUDIT_SERVICE_ID, TASK_START_DATE, STATUS, DESCRIPTION, CREATED_AT, UPDATED_AT)
-            VALUES (:taskId, :taskNumber, :issuerType, :organizerId, :carrierId,
-                    (SELECT AUDIT_SERVICE_ID FROM ASOP_AUDIT_SERVICES
-                     WHERE (:issuerType = 'CARRIER' AND CARRIER_ID = :carrierId)
-                        OR (:issuerType = 'ORGANIZER' AND ORGANIZER_ID = :organizerId)
-                     LIMIT 1),
-                    :taskStartDate, 'DRAFT', :description, :createdAt, :updatedAt)"""
-
-        var spec: DatabaseClient.GenericExecuteSpec = db.sql(sql)
-            .bind("taskId", taskId)
-            .bind("taskNumber", event.taskNumber)
-            .bind("issuerType", issuerType)
-            .bind("taskStartDate", now)
-            .bind("createdAt", now)
-            .bind("updatedAt", now)
-
-        val description = event.description
-        spec = if (description != null) spec.bind("description", description)
-        else spec.bindNull("description", String::class.java)
-
-        val organizerId = event.organizerId
-        val carrierId = event.carrierId
-        spec = if (organizerId != null) spec.bind("organizerId", organizerId)
-        else spec.bindNull("organizerId", UUID::class.java)
-        spec = if (carrierId != null) spec.bind("carrierId", carrierId)
-        else spec.bindNull("carrierId", UUID::class.java)
-
-        val applyMono: Mono<Void> = spec.fetch().rowsUpdated().then()
+        val applyMono: Mono<*> = auditService.createTask(request)
 
         if (terminalId == null) {
             applyMono
-                .doOnSuccess { publishComplete(eventId, mapOf("taskId" to taskId.toString(), "status" to "DRAFT")) }
+                .doOnSuccess { publishComplete(eventId, mapOf("taskId" to (event.taskId?.toString() ?: ""), "status" to AuditTaskStatus.DRAFT.name)) }
                 .doOnError { e -> publishFailed(eventId, e.message ?: "Save error") }
                 .subscribe()
         } else {
-            val tid = terminalId
-            watermark.applyInOrder(tid, seq, "AuditTaskCreated", rawJson, emptyMap(), applyMono)
+            watermark.applyInOrder(terminalId, seq, "AuditTaskCreated", rawJson, emptyMap(), applyMono.then())
                 .doOnSuccess { result ->
                     when (result) {
                         WatermarkProcessor.ApplyResult.APPLIED, WatermarkProcessor.ApplyResult.ALREADY_APPLIED -> {
-                            log.info("Audit task saved [seq={}]: {}", seq, taskId)
-                            publishComplete(eventId, mapOf("taskId" to taskId.toString(), "status" to "DRAFT"))
+                            log.info("Audit task saved [seq={}]: {}", seq, event.taskId)
+                            publishComplete(eventId, mapOf("taskId" to (event.taskId?.toString() ?: ""), "status" to AuditTaskStatus.DRAFT.name))
                         }
                         WatermarkProcessor.ApplyResult.DEFERRED -> {
-                            log.info("Audit task deferred [seq={}]: {}", seq, taskId)
-                            publishPending(eventId, mapOf("taskId" to taskId.toString(), "seq" to seq.toString()))
+                            log.info("Audit task deferred [seq={}]: {}", seq, event.taskId)
+                            publishPending(eventId, mapOf("taskId" to (event.taskId?.toString() ?: ""), "seq" to seq.toString()))
                         }
                     }
                 }

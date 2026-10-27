@@ -265,3 +265,89 @@ export interface DistributorTerminal {
   createdAt: string;
   updatedAt: string;
 }
+
+/** Задание КРС (ASOP_AUDIT_TASKS), промпт 020. */
+export interface AuditTask {
+  id: string;
+  taskNumber: string;
+  issuerType: 'ORGANIZER' | 'CARRIER';
+  organizerId?: string | null;
+  carrierId?: string | null;
+  assignedAuditServiceId: string;
+  routeId?: string | null;
+  pathIds?: string[] | null;
+  taskStartDate: string;
+  taskEndDate?: string | null;
+  status: 'DRAFT' | 'ASSIGNED' | 'OPEN' | 'IN_PROGRESS' | 'CLOSED' | 'CANCELLED';
+  description?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+  version?: number;
+}
+
+/** Бригада КРС (ASOP_AUDIT_BRIGADES), промпт 020. */
+export interface AuditBrigade {
+  id: string;
+  taskId: string;
+  foremanUserId?: string | null;
+  brigadeStatus: 'FORMING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  startedAt?: string | null;
+  closedAt?: string | null;
+  members?: AuditBrigadeMember[];
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+  version?: number;
+}
+
+/** Член бригады КРС (ASOP_AUDIT_BRIGADE_MEMBERS), промпт 020. */
+export interface AuditBrigadeMember {
+  id: string;
+  brigadeId: string;
+  userId: string;
+  role: 'FOREMAN' | 'CONTROLLER';
+  deviceSerial?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+  version?: number;
+}
+
+/** Детальная запись проверки пассажира (ASOP_AUDIT_INSPECTION_DETAILS), промпт 020.1. */
+export interface AuditInspectionDetail {
+  id: string;
+  inspectionId: string;
+  cardId?: string | null;
+  uid?: string | null;
+  maskedPan?: string | null;
+  paymentType: string;
+  result: string;
+  amount?: number | null;
+  benefitId?: string | null;
+  checkedAt: string;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+/** Акт проверки КРС (ASOP_AUDIT_INSPECTIONS), промпт 020.1. */
+export interface AuditInspection {
+  id: string;
+  brigadeId: string;
+  taskId: string;
+  controllerUserId: string;
+  pathId?: string | null;
+  pathName?: string | null;
+  inspectionStart: string;
+  inspectionEnd?: string | null;
+  passengersChecked: number;
+  passengersPaid: number;
+  passengersCompensated: number;
+  passengersUnpaid: number;
+  finesCount: number;
+  totalAmount?: number | null;
+  status: string;
+  details: AuditInspectionDetail[];
+  createdAt: string;
+  updatedAt: string;
+}

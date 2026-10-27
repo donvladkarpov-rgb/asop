@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ASOP Терминал</string>
+    <string name="krs_apdu_service_desc">Передача данных рейса контролёру КРС</string>
+    <string name="krs_aid_group_desc">ASOP KRS data transfer</string>
 </resources>

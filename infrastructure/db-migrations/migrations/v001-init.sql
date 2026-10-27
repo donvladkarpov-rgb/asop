@@ -1218,16 +1218,20 @@ CREATE TABLE ASOP_AUDIT_TASKS
     ORGANIZER_ID              UUID,
     CARRIER_ID                UUID,
     ASSIGNED_AUDIT_SERVICE_ID UUID        NOT NULL,
+    ROUTE_ID                  UUID,                  -- маршрут контроля
     TASK_START_DATE           TIMESTAMPTZ   NOT NULL,
     TASK_END_DATE             TIMESTAMPTZ,
-    STATUS                    VARCHAR(20) NOT NULL DEFAULT 'DRAFT' CHECK (STATUS IN ('DRAFT', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED')),
+    STATUS                    VARCHAR(20) NOT NULL DEFAULT 'DRAFT' CHECK (STATUS IN ('DRAFT', 'ASSIGNED', 'OPEN', 'IN_PROGRESS', 'CLOSED', 'CANCELLED')),
     DESCRIPTION               TEXT,
     CREATED_AT                TIMESTAMPTZ   NOT NULL,
     UPDATED_AT                TIMESTAMPTZ   NOT NULL,
+    DELETED_AT                TIMESTAMPTZ,           -- soft-delete для дельта-синха
+    VERSION                   BIGINT,                -- delta watermark
     CONSTRAINT pk_audit_tasks PRIMARY KEY (TASK_ID),
     CONSTRAINT fk_task_organizer FOREIGN KEY (ORGANIZER_ID) REFERENCES ASOP_ORGANIZERS (ORGANIZER_ID),
     CONSTRAINT fk_task_carrier FOREIGN KEY (CARRIER_ID) REFERENCES ASOP_CARRIERS (CARRIER_ID),
-    CONSTRAINT fk_task_service FOREIGN KEY (ASSIGNED_AUDIT_SERVICE_ID) REFERENCES ASOP_AUDIT_SERVICES (AUDIT_SERVICE_ID)
+    CONSTRAINT fk_task_service FOREIGN KEY (ASSIGNED_AUDIT_SERVICE_ID) REFERENCES ASOP_AUDIT_SERVICES (AUDIT_SERVICE_ID),
+    CONSTRAINT fk_task_route FOREIGN KEY (ROUTE_ID) REFERENCES ASOP_ROUTES (ROUTE_ID)
 );
 
 CREATE TABLE ASOP_AUDIT_TASK_PATHS
@@ -1251,6 +1255,8 @@ CREATE TABLE ASOP_AUDIT_BRIGADES
     CLOSED_AT       TIMESTAMPTZ,
     CREATED_AT      TIMESTAMPTZ   NOT NULL,
     UPDATED_AT      TIMESTAMPTZ   NOT NULL,
+    DELETED_AT      TIMESTAMPTZ,           -- soft-delete для дельта-синха
+    VERSION         BIGINT,                -- delta watermark
     CONSTRAINT pk_audit_brigades PRIMARY KEY (BRIGADE_ID),
     CONSTRAINT fk_brigade_task FOREIGN KEY (TASK_ID) REFERENCES ASOP_AUDIT_TASKS (TASK_ID),
     CONSTRAINT fk_brigade_foreman FOREIGN KEY (FOREMAN_USER_ID) REFERENCES ASOP_USERS (USER_ID) ON DELETE SET NULL
@@ -1258,10 +1264,15 @@ CREATE TABLE ASOP_AUDIT_BRIGADES
 
 CREATE TABLE ASOP_AUDIT_BRIGADE_MEMBERS
 (
-    MEMBER_ID  UUID        NOT NULL,  -- UUIDv7
-    BRIGADE_ID UUID        NOT NULL,
-    USER_ID    UUID        NOT NULL,
-    ROLE       VARCHAR(20) NOT NULL CHECK (ROLE IN ('FOREMAN', 'CONTROLLER')),
+    MEMBER_ID     UUID        NOT NULL,  -- UUIDv7
+    BRIGADE_ID    UUID        NOT NULL,
+    USER_ID       UUID        NOT NULL,
+    ROLE          VARCHAR(20) NOT NULL CHECK (ROLE IN ('FOREMAN', 'CONTROLLER')),
+    DEVICE_SERIAL VARCHAR(100),          -- ANDROID_ID устройства контролёра (опц.)
+    CREATED_AT    TIMESTAMPTZ   NOT NULL,
+    UPDATED_AT    TIMESTAMPTZ   NOT NULL,
+    DELETED_AT    TIMESTAMPTZ,           -- soft-delete для дельта-синха
+    VERSION       BIGINT,                -- delta watermark
     CONSTRAINT pk_audit_brigade_members PRIMARY KEY (MEMBER_ID),
     CONSTRAINT fk_abm_brigade FOREIGN KEY (BRIGADE_ID) REFERENCES ASOP_AUDIT_BRIGADES (BRIGADE_ID) ON DELETE CASCADE,
     CONSTRAINT fk_abm_user FOREIGN KEY (USER_ID) REFERENCES ASOP_USERS (USER_ID),
@@ -1271,8 +1282,10 @@ CREATE TABLE ASOP_AUDIT_BRIGADE_MEMBERS
 CREATE TABLE ASOP_AUDIT_INSPECTIONS
 (
     INSPECTION_ID          UUID        NOT NULL,  -- UUIDv7
+    TASK_ID                UUID        NOT NULL, -- задание КРС (промпт 020)
     BRIGADE_ID             UUID        NOT NULL,
-    CONTROLLER_SESSION_ID  UUID        NOT NULL,
+    CONTROLLER_USER_ID     UUID        NOT NULL,  -- контролёр (промпт 020)
+    CONTROLLER_SESSION_ID  UUID,                  -- сессия контролёра (опц.)
     PATH_ID                UUID,
     INSPECTION_START       TIMESTAMPTZ   NOT NULL,
     INSPECTION_END         TIMESTAMPTZ,
@@ -1283,15 +1296,37 @@ CREATE TABLE ASOP_AUDIT_INSPECTIONS
     PASSENGERS_COMPENSATED INT                  DEFAULT 0,
     PASSENGERS_UNPAID      INT                  DEFAULT 0,
     FINES_COUNT            INT                  DEFAULT 0,
+    TOTAL_AMOUNT           NUMERIC(10, 2),        -- общая сумма проверенных оплат (промпт 020)
     STATUS                 VARCHAR(20) NOT NULL DEFAULT 'DRAFT' CHECK (STATUS IN ('DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED')),
+    METADATA               JSONB,                 -- детали проверенных пассажиров (промпт 020)
     CREATED_AT             TIMESTAMPTZ   NOT NULL,
     UPDATED_AT             TIMESTAMPTZ   NOT NULL,
     CONSTRAINT pk_audit_inspections PRIMARY KEY (INSPECTION_ID),
+    CONSTRAINT fk_inspection_task FOREIGN KEY (TASK_ID) REFERENCES ASOP_AUDIT_TASKS (TASK_ID),
     CONSTRAINT fk_inspection_brigade FOREIGN KEY (BRIGADE_ID) REFERENCES ASOP_AUDIT_BRIGADES (BRIGADE_ID),
     CONSTRAINT fk_inspection_session FOREIGN KEY (CONTROLLER_SESSION_ID) REFERENCES ASOP_SESSIONS (SESSION_ID),
     CONSTRAINT fk_inspection_path FOREIGN KEY (PATH_ID) REFERENCES ASOP_PATHS (PATH_ID)
 );
 COMMENT ON TABLE ASOP_AUDIT_INSPECTIONS IS 'Акты проверок.';
+
+CREATE TABLE ASOP_AUDIT_INSPECTION_DETAILS
+(
+    DETAIL_ID          UUID           NOT NULL,  -- UUIDv7
+    INSPECTION_ID      UUID           NOT NULL,
+    CARD_ID            UUID,
+    UID                VARCHAR(100),
+    MASKED_PAN         VARCHAR(50),
+    PAYMENT_TYPE       VARCHAR(50)    NOT NULL,
+    RESULT             VARCHAR(50)    NOT NULL,
+    AMOUNT             NUMERIC(10, 2),
+    BENEFIT_ID         UUID,
+    CHECKED_AT         TIMESTAMPTZ    NOT NULL,
+    LATITUDE           DOUBLE PRECISION,
+    LONGITUDE          DOUBLE PRECISION,
+    CONSTRAINT pk_audit_inspection_details PRIMARY KEY (DETAIL_ID),
+    CONSTRAINT fk_aid_inspection FOREIGN KEY (INSPECTION_ID) REFERENCES ASOP_AUDIT_INSPECTIONS (INSPECTION_ID) ON DELETE CASCADE
+);
+COMMENT ON TABLE ASOP_AUDIT_INSPECTION_DETAILS IS 'Детали проверенных пассажиров внутри акта проверки.';
 
 CREATE TABLE ASOP_AUDIT_INSPECTION_TASKS
 (
@@ -2397,6 +2432,21 @@ CREATE TRIGGER trg_delta_version_asop_terminal_profiles BEFORE INSERT OR UPDATE 
 CREATE TRIGGER trg_soft_delete_asop_audit_services BEFORE DELETE ON asop_audit_services FOR EACH ROW EXECUTE FUNCTION trg_fn_soft_delete('audit_service_id', 'uuid');
 CREATE TRIGGER trg_touch_updated_asop_audit_services BEFORE INSERT OR UPDATE ON asop_audit_services FOR EACH ROW EXECUTE FUNCTION trg_fn_touch_updated();
 CREATE TRIGGER trg_delta_version_asop_audit_services BEFORE INSERT OR UPDATE ON asop_audit_services FOR EACH ROW EXECUTE FUNCTION trg_fn_delta_version();
+
+-- Задания КРС (audit-tasks) — участвуют в дельта-синхронизации (промпт 020).
+CREATE TRIGGER trg_soft_delete_asop_audit_tasks BEFORE DELETE ON asop_audit_tasks FOR EACH ROW EXECUTE FUNCTION trg_fn_soft_delete('task_id', 'uuid');
+CREATE TRIGGER trg_touch_updated_asop_audit_tasks BEFORE INSERT OR UPDATE ON asop_audit_tasks FOR EACH ROW EXECUTE FUNCTION trg_fn_touch_updated();
+CREATE TRIGGER trg_delta_version_asop_audit_tasks BEFORE INSERT OR UPDATE ON asop_audit_tasks FOR EACH ROW EXECUTE FUNCTION trg_fn_delta_version();
+
+-- Бригады КРС (audit-brigades) — участвуют в дельта-синхронизации (промпт 020).
+CREATE TRIGGER trg_soft_delete_asop_audit_brigades BEFORE DELETE ON asop_audit_brigades FOR EACH ROW EXECUTE FUNCTION trg_fn_soft_delete('brigade_id', 'uuid');
+CREATE TRIGGER trg_touch_updated_asop_audit_brigades BEFORE INSERT OR UPDATE ON asop_audit_brigades FOR EACH ROW EXECUTE FUNCTION trg_fn_touch_updated();
+CREATE TRIGGER trg_delta_version_asop_audit_brigades BEFORE INSERT OR UPDATE ON asop_audit_brigades FOR EACH ROW EXECUTE FUNCTION trg_fn_delta_version();
+
+-- Члены бригад КРС (audit-brigade-members) — участвуют в дельта-синхронизации (промпт 020).
+CREATE TRIGGER trg_soft_delete_asop_audit_brigade_members BEFORE DELETE ON asop_audit_brigade_members FOR EACH ROW EXECUTE FUNCTION trg_fn_soft_delete_2col('brigade_id', 'user_id');
+CREATE TRIGGER trg_touch_updated_asop_audit_brigade_members BEFORE INSERT OR UPDATE ON asop_audit_brigade_members FOR EACH ROW EXECUTE FUNCTION trg_fn_touch_updated();
+CREATE TRIGGER trg_delta_version_asop_audit_brigade_members BEFORE INSERT OR UPDATE ON asop_audit_brigade_members FOR EACH ROW EXECUTE FUNCTION trg_fn_delta_version();
 
 -- Фискальные справочники — участвуют в дельта-синхронизации (промпт 017: web-admin CRUD + дельта)
 CREATE TRIGGER trg_soft_delete_asop_fiscalizers BEFORE DELETE ON asop_fiscalizers FOR EACH ROW EXECUTE FUNCTION trg_fn_soft_delete('fiscalizer_id', 'uuid');

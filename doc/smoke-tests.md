@@ -1,5 +1,67 @@
 # Smoke Tests — Terminal Sync Architecture
 
+## Scenario: KRS Handover (prompt 020.1)
+
+**Goal:** Проверить end-to-end handover терминал ↔ KRS-app и offline-проверку пассажира.
+
+**Pre-conditions:**
+- Терминал зарегистрирован, открыта смена (SHIFT) и рейс (TRIP).
+- В дельте/полной выкачке есть `asop_audit_tasks`, `asop_audit_brigades`, `asop_audit_brigade_members`, `asop_blacklists`, `asop_user_benefits`, `asop_keys`.
+
+### Steps
+
+1. **Web-admin:** Создать задание КРС (`POST /api/v1/audit/tasks`):
+   ```bash
+   curl -k -X POST https://localhost:3443/api/v1/audit/tasks \
+     -H "Authorization: Bearer $TOKEN" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "taskNumber": "KRS-001",
+       "assignedAuditServiceId": "<audit-service-id>",
+       "carrierId": "<carrier-id>",
+       "routeId": "<route-id>",
+       "pathIds": ["<path-id>"],
+       "status": "ASSIGNED"
+     }'
+   ```
+
+2. **Web-admin:** Открыть задание (`PUT /api/v1/audit/tasks/{id}/open`) → статус `OPEN`.
+
+3. **Web-admin:** Создать бригаду (`POST /api/v1/audit/brigades`) с членами, имеющими роли `KRS_CONTROLLER`/`KRS_FOREMAN`.
+
+4. **Web-admin:** Активировать бригаду (`PUT /api/v1/audit/brigades/{id}/activate`) → `brigadeStatus=ACTIVE`.
+
+5. **Android-terminal:** Drawer → «Передать данные КРС». Убедиться, что HCE запущен, BT-сервер слушает на UUID `A0B0C0D0-0000-1000-8000-00805F9B34FB`.
+
+6. **Android-KRS:**
+   - На экране входа приложить карту контролёра (VCM1) — NFC tap. Identity сохраняется автоматически.
+   - Выбрать задание из списка.
+   - Нажать «Получить данные с терминала» и приложить устройство к терминалу.
+
+7. **Ожидаемый результат:**
+   - NFC: KRS-app получает `deviceNamePrefix`, `port`, `token`.
+   - Bluetooth: KRS-app подключается к терминалу по device name prefix `ASOP-TERM-*`.
+   - Auth: KRS-app отправляет `taskId`, `controllerUserId`, `controllerCardId`, `controllerRole`, `signature` (HMAC-dev).
+   - Payload: KRS-app получает JSON с `trip`, `shift`, `payments`, `blacklistsSnapshot`, `benefitsSnapshot`, `asopKeyMaterial`.
+
+8. **Android-KRS:** Проверить пассажира — приложить VCM1-карту.
+   - `tripsLeft > 0` → результат `OK`.
+   - `tripsLeft == 0` → результат `NO_PAYMENT`.
+   - Карта в `blacklistsSnapshot` → результат `BLACKLIST`.
+
+9. **Android-KRS:** Нажать «Синхронизировать проверки». Chunked upload отправляет ≤50 checks за запрос на `POST /api/v1/public/audit/inspections`.
+
+10. **Web-admin:** Вкладка «Акты проверок» отображает inspection с деталями; в БД `ASOP_AUDIT_INSPECTION_DETAILS` есть строки.
+
+### Negative checks
+
+- Передать неверный `taskId` → терминал отвечает HCE `SW_WRONG_LENGTH` и отказывает в BT-auth.
+- Контролёр не из бригады задания → BT-auth возвращает `{"errorCode":"UNAUTHORIZED"}`.
+- Рейс не входит в `pathIds` задания → auth отклоняется.
+- Просроченный `timestamp` (>60 с) → auth отклоняется.
+
+---
+
 ## Pre-conditions
 
 ```bash

@@ -38,6 +38,7 @@ import ru.asop.terminal.ui.screen.TopUpScreen
 import ru.asop.terminal.ui.screen.CardReadScreen
 import ru.asop.terminal.ui.screen.CloseShiftScreen
 import ru.asop.terminal.ui.screen.CloseTripScreen
+import ru.asop.terminal.ui.screen.KrsHandoverScreen
 import ru.asop.terminal.ui.screen.MainScreen
 import ru.asop.terminal.ui.screen.OpenShiftScreen
 import ru.asop.terminal.ui.screen.OpenTripScreen
@@ -230,6 +231,14 @@ fun TerminalNavHost() {
                                 navController.navigate("close-trip")
                             }
                         )
+                        DrawerItem(
+                            icon = Icons.Default.Assignment,
+                            label = "Передать данные КРС",
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                navController.navigate("krs-handover")
+                            }
+                        )
                     }
 
                     DrawerGroup("Справочники") {
@@ -382,6 +391,9 @@ fun TerminalNavHost() {
                 }
                 composable("close-trip") {
                     CloseTripScreen(onConfirmed = { navController.popBackStack() })
+                }
+                composable("krs-handover") {
+                    KrsHandoverScreen(onFinished = { navController.popBackStack() })
                 }
             }
         }

@@ -7,7 +7,7 @@ import com.squareup.moshi.Moshi
  * Используется SessionFlowViewModel и SyncWorker.
  */
 object JsonUtil {
-    private val moshi: Moshi = Moshi.Builder().build()
+    val moshi: Moshi = Moshi.Builder().build()
 
     fun encode(value: Any?): String {
         if (value == null) return ""

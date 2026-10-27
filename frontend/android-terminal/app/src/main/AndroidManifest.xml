@@ -12,6 +12,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
+    <!-- Промпт 020: Bluetooth для передачи данных КРС-контролёру -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- Промпт 016 §3.6: видимость app-payment для resolveActivity (Android 11+),
          иначе PaymentHandoff.isPaymentAppInstalled всегда false. -->
     <queries>
@@ -66,6 +73,20 @@
             android:name=".service.GpsTrackingService"
             android:exported="false"
             android:foregroundServiceType="dataSync|location" />
+
+        <!-- Промпт 020: HCE-сервис для передачи данных КРС-контролёру -->
+        <service
+            android:name=".krs.KrsDataHostApduService"
+            android:exported="true"
+            android:permission="android.permission.NFC"
+            android:foregroundServiceType="dataSync">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/krs_apdu_service" />
+        </service>
 
         <provider
             android:name="androidx.startup.InitializationProvider"

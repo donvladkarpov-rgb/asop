@@ -13,11 +13,14 @@ data class AuditTaskEntity(
     val issuerType: String = "CARRIER",
     val organizerId: UUID? = null,
     val carrierId: UUID? = null,
-    val assignedAuditServiceId: UUID? = null,
+    val assignedAuditServiceId: UUID,
+    val routeId: UUID? = null,
     val taskStartDate: Instant = Instant.now(),
     val taskEndDate: Instant? = null,
     val status: String = "DRAFT",
     val description: String? = null,
     val createdAt: Instant = Instant.now(),
-    val updatedAt: Instant = Instant.now()
+    val updatedAt: Instant = Instant.now(),
+    val deletedAt: Instant? = null,
+    val version: Long? = null
 )

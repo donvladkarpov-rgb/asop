@@ -9,6 +9,9 @@ data class AuditTaskCreatedEvent(
     val taskNumber: String,
     val organizerId: UUID? = null,
     val carrierId: UUID? = null,
+    val assignedAuditServiceId: UUID? = null,
+    val routeId: UUID? = null,
+    val pathIds: List<UUID>? = null,
     val terminalId: UUID? = null,
     val description: String? = null,
 
