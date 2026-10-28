@@ -10,7 +10,7 @@ import { useGlobalFilter } from '../contexts/GlobalFilterContext';
 export function ContractsPage() {
   const qc = useQueryClient();
   const { carrierId: globalCarrierId, cardsDistributorId: globalDistributorId, regionId: globalRegionId } = useGlobalFilter();
-  const { data, isLoading, error } = useQuery({ queryKey: ['contracts', globalCarrierId, globalDistributorId], queryFn: () => getContracts({ carrierId: globalCarrierId || undefined, cardsDistributorId: globalDistributorId || undefined }) });
+  const { data, isLoading, error } = useQuery({ queryKey: ['contracts', globalCarrierId, globalDistributorId, globalRegionId], queryFn: () => getContracts({ carrierId: globalCarrierId || undefined, cardsDistributorId: globalDistributorId || undefined, regionId: globalRegionId || undefined }) });
   const { data: carriers } = useQuery({ queryKey: ['carriers', globalRegionId], queryFn: () => getCarriers(globalRegionId || undefined) });
   const { data: distributors } = useQuery({ queryKey: ['cards-distributors'], queryFn: () => getCardsDistributors() });
   const { data: regions } = useQuery({ queryKey: ['regions'], queryFn: getRegions });
@@ -79,7 +79,7 @@ export function ContractsPage() {
           {data?.map((c) => (
             <tr key={c.id}>
               <td>{c.contractNumber}</td>
-              <td>{({ ORGANIZER: 'Организатор', BANK: 'Банк', CARDS_DISTRIBUTOR: 'Дистрибьютор карт', CARRIER: 'Перевозчик' } as Record<string, string>)[c.contractorType || ''] || c.contractorType || '—'}</td>
+              <td>{({ ORGANIZER: 'Организатор', BANK: 'Банк', CARDS_DISTRIBUTOR: 'Дистрибьютор карт', KRS: 'КРС', CARRIER: 'Перевозчик' } as Record<string, string>)[c.contractorType || ''] || c.contractorType || '—'}</td>
               <td>
                 {c.carrierId ? (carriers?.find((cr) => cr.id === c.carrierId)?.carrierName || '—')
                   : c.cardsDistributorId ? (distributors?.find((d) => d.id === c.cardsDistributorId)?.distributorName || '—')

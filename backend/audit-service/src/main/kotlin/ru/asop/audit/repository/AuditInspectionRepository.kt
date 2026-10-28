@@ -9,7 +9,6 @@ import java.util.UUID
 
 @Repository
 interface AuditInspectionRepository : ReactiveCrudRepository<AuditInspectionEntity, UUID> {
-    fun findByTaskId(taskId: UUID): Flux<AuditInspectionEntity>
     fun findByControllerUserId(controllerUserId: UUID): Flux<AuditInspectionEntity>
     fun deleteByInspectionId(inspectionId: UUID): Mono<Long>
 }

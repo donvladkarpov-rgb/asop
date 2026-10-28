@@ -115,6 +115,7 @@ private fun ContractEntity.toResponse() = ContractResponse(
     contractorType = contractorType,
     carrierId = carrierId,
     cardsDistributorId = cardsDistributorId,
+    auditServiceId = auditServiceId,
     contractNumber = contractNumber,
     startDate = startDate,
     endDate = endDate,

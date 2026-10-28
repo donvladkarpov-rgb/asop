@@ -11,4 +11,5 @@ import java.util.UUID
 interface AuditBrigadeRepository : ReactiveCrudRepository<AuditBrigadeEntity, UUID> {
     fun findByTaskId(taskId: UUID): Flux<AuditBrigadeEntity>
     fun findByTaskIdAndDeletedAtIsNull(taskId: UUID): Mono<AuditBrigadeEntity>
+    fun findByDeletedAtIsNull(): Flux<AuditBrigadeEntity>
 }

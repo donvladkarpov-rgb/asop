@@ -19,8 +19,13 @@ class UserKrsController(
     private val db: DatabaseClient
 ) : UserKrsApi {
 
-    override fun list(userId: String?, auditServiceId: String?): Flux<UserKrsResponse> =
-        service.list(userId, auditServiceId).map { row -> UserKrsResponse(
+    override fun list(
+        userId: String?,
+        auditServiceId: String?,
+        regionId: UUID?,
+        carrierId: UUID?
+    ): Flux<UserKrsResponse> =
+        service.list(userId, auditServiceId, regionId, carrierId).map { row -> UserKrsResponse(
             userId = row["user_id"]?.toString() ?: "",
             auditServiceId = row["audit_service_id"]?.toString() ?: "",
             serviceName = row["service_name"]?.toString(),

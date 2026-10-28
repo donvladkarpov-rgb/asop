@@ -64,6 +64,11 @@ interface AuditApi {
         @Valid @RequestBody request: AuditBrigadeCreateRequest
     ): Mono<ResponseEntity<AuditBrigadeResponse>>
 
+    @GetMapping("/brigades")
+    fun listBrigades(
+        @RequestParam(required = false) taskId: UUID?
+    ): Flux<AuditBrigadeResponse>
+
     @GetMapping("/brigades/{id}")
     fun getBrigade(@PathVariable id: UUID): Mono<ResponseEntity<AuditBrigadeResponse>>
 

@@ -22,7 +22,12 @@ import { TidsPage } from './pages/Tids';
 import { CardsDistributorsPage } from './pages/CardsDistributors';
 import { ContractsPage } from './pages/Contracts';
 import { FiscalizationPage } from './pages/Fiscalization';
-import { AuditTasksPage } from './pages/AuditTasks';
+import { KrsServicesPage } from './pages/krs/KrsServicesPage';
+import { KrsContractsPage } from './pages/krs/KrsContractsPage';
+import { KrsUsersPage } from './pages/krs/KrsUsersPage';
+import { KrsTasksPage } from './pages/krs/KrsTasksPage';
+import { KrsBrigadesPage } from './pages/krs/KrsBrigadesPage';
+import { KrsInspectionsPage } from './pages/krs/KrsInspectionsPage';
 import { FareZonesPage } from './pages/routes/FareZonesPage';
 import { TransportStopsPage } from './pages/routes/TransportStopsPage';
 import { RoutesPage } from './pages/routes/RoutesPage';
@@ -40,7 +45,6 @@ import { UsersAdminPage } from './pages/security/UsersAdminPage';
 import { UserRolesPage } from './pages/security/UserRolesPage';
 import { UserCarriersPage } from './pages/security/UserCarriersPage';
 import { UserDistributorsPage } from './pages/security/UserDistributorsPage';
-import { UserKrsPage } from './pages/security/UserKrsPage';
 import { UserRegionsPage } from './pages/security/UserRegionsPage';
 import { UserBenefitsPage } from './pages/security/UserBenefitsPage';
 import { LoginPage } from './pages/Login';
@@ -118,7 +122,12 @@ function AppRoutes() {
         <Route path="cards-distributors" element={<CardsDistributorsPage />} />
         <Route path="contracts" element={<ContractsPage />} />
         <Route path="fiscalization" element={<FiscalizationPage />} />
-        <Route path="audit-tasks" element={<AuditTasksPage />} />
+        <Route path="krs/services" element={<KrsServicesPage />} />
+        <Route path="krs/contracts" element={<KrsContractsPage />} />
+        <Route path="krs/users" element={<KrsUsersPage />} />
+        <Route path="krs/tasks" element={<KrsTasksPage />} />
+        <Route path="krs/brigades" element={<KrsBrigadesPage />} />
+        <Route path="krs/inspections" element={<KrsInspectionsPage />} />
         <Route path="fare-zones" element={<FareZonesPage />} />
         <Route path="transport-stops" element={<TransportStopsPage />} />
         <Route path="routes" element={<RoutesPage />} />
@@ -136,7 +145,6 @@ function AppRoutes() {
         <Route path="user-roles" element={<UserRolesPage />} />
         <Route path="user-carriers" element={<UserCarriersPage />} />
         <Route path="user-distributors" element={<UserDistributorsPage />} />
-        <Route path="user-krs" element={<UserKrsPage />} />
         <Route path="user-regions" element={<UserRegionsPage />} />
         <Route path="user-benefits" element={<UserBenefitsPage />} />
         <Route path="asop-keys" element={<AsopKeysPage />} />

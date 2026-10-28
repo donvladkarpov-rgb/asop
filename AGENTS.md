@@ -152,7 +152,7 @@ Android polling GET /api/v1/events/{eventId} → 200 + resultData → MtlsManage
 :backend:{domain}-service            # Spring Boot apps (13 сервисов, вкл. orchestrator-service)
 ```
 
-TID-стек (новый `tid-api` + реализация в `carrier-service` — `TidEntity/TidRepository/TidService/TidController`): sync-CRUD для пулов TID. **TID привязан к ДОГОВОРУ, не к перевозчику**: `ASOP_TIDS.CONTRACT_ID` → `ASOP_CONTRACTS` (FK `fk_tids_contract`), причём договор обязан быть `CONTRACTOR_TYPE='BANK'` и актуальным (`STATUS='ACTIVE'` + `START_DATE <= now <= COALESCE(END_DATE, ∞)`) — валидация в `TidService.create/update` (IllegalArgumentException → 400). `ASOP_CONTRACTS.CONTRACTOR_TYPE` ∈ `ORGANIZER` (перевозочный) | `BANK` (эквайринг) | `CARDS_DISTRIBUTOR`; для ORGANIZER/BANK обязателен `CARRIER_ID`, для CARDS_DISTRIBUTOR — `CARDS_DISTRIBUTOR_ID` (CHECK `chk_contracts_contractor`, валидация в `ContractService.create/update`). Актуальность договора = STATUS + даты действия. **Триггер `trg_contracts_bump_tids`** (AFTER UPDATE OF STATUS/START_DATE/END_DATE): bump'ает VERSION всех тидов договора — дельта автоматически привозит терминалам обновлённый признак `isValid` (договор протух → его TID-ы протухли). **Дельта `/api/v1/tids/delta`**: JOIN contracts, payload `tidId/contractId/carrierId/tidValue/status/isValid` — договоры на терминал НЕ синкаются. Proto `TidsRow` + `contract_id = 12`, `is_valid = 13` (backend + Android копии идентичны). Android `ReferenceRowDao.observeValidTidsByCarrier` — TID-picker при старте рейса показывает только `isValid=true` (LIKE `%"isValid": true%` по payload_json). Gateway `ServiceRegistry` маппит `tids` → carrier-service:8087 (sync-proxy).
+TID-стек (новый `tid-api` + реализация в `carrier-service` — `TidEntity/TidRepository/TidService/TidController`): sync-CRUD для пулов TID. **TID привязан к ДОГОВОРУ, не к перевозчику**: `ASOP_TIDS.CONTRACT_ID` → `ASOP_CONTRACTS` (FK `fk_tids_contract`), причём договор обязан быть `CONTRACTOR_TYPE='BANK'` и актуальным (`STATUS='ACTIVE'` + `START_DATE <= now <= COALESCE(END_DATE, ∞)`) — валидация в `TidService.create/update` (IllegalArgumentException → 400). `ASOP_CONTRACTS.CONTRACTOR_TYPE` ∈ `ORGANIZER` (перевозочный) | `BANK` (эквайринг) | `CARDS_DISTRIBUTOR` | `KRS` (контрольно-ревизионная служба); для ORGANIZER/BANK обязателен `CARRIER_ID`, для CARDS_DISTRIBUTOR — `CARDS_DISTRIBUTOR_ID`, для KRS — `AUDIT_SERVICE_ID` (CHECK `chk_contracts_contractor`, валидация в `ContractService.create/update`). Актуальность договора = STATUS + даты действия. **Триггер `trg_contracts_bump_tids`** (AFTER UPDATE OF STATUS/START_DATE/END_DATE): bump'ает VERSION всех тидов договора — дельта автоматически привозит терминалам обновлённый признак `isValid` (договор протух → его TID-ы протухли). **Дельта `/api/v1/tids/delta`**: JOIN contracts, payload `tidId/contractId/carrierId/tidValue/status/isValid` — договоры на терминал НЕ синкаются. Proto `TidsRow` + `contract_id = 12`, `is_valid = 13` (backend + Android копии идентичны). Android `ReferenceRowDao.observeValidTidsByCarrier` — TID-picker при старте рейса показывает только `isValid=true` (LIKE `%"isValid": true%` по payload_json). Gateway `ServiceRegistry` маппит `tids` → carrier-service:8087 (sync-proxy).
 
 ### Ключи ASOP_KEYS и параметры АСОП (промпт 006)
 
@@ -418,7 +418,7 @@ Full: POST /api/v1/sync/references/full → asop.delta.full.commands → orchest
 - **web-admin Dockerfile**: `npm ci --legacy-peer-deps` (конфликт typescript 6.x vs openapi-typescript 7.x peer dep).
 - **start.ps1**: PowerShell-скрипт для wave-based запуска Docker из Windows (Git Bash не видит Docker Desktop — unix socket). `--build` обязателен после пересборки JARs.
 - **CertCommandConsumer subscribe**: `.subscribe(onNext, onError)` с error handler — без него ошибка публикации в Kafka проглатывалась, терминал зависал в PENDING навсегда.
-- **ASOP_CONTRACTS**: колонка `ATTRIBUTES JSONB` (nullable) — для произвольной абстрактной информации по договору. `CONTRACTOR_TYPE` = с кем заключён договор перевозчика: `ORGANIZER` (организатор перевозок) | `BANK` (эквайринг — на такие договоры вешаются TID) | `CARDS_DISTRIBUTOR`; CHECK `chk_contracts_contractor` требует `CARRIER_ID` для ORGANIZER/BANK и `CARDS_DISTRIBUTOR_ID` для CARDS_DISTRIBUTOR. Актуальность договора = `STATUS='ACTIVE'` + `START_DATE <= now <= COALESCE(END_DATE, ∞)`. `ContractUpdateRequest` имеет флаги `clearCarrierId`/`clearCardsDistributorId` (Boolean) чтобы различить "не передано" (не менять) от "обнулить". Валидация типов/сторон дублируется в `ContractService.create/update` (IllegalArgumentException → 400) до удара по DB CHECK.
+- **ASOP_CONTRACTS**: колонка `ATTRIBUTES JSONB` (nullable) — для произвольной абстрактной информации по договору. `CONTRACTOR_TYPE` = с кем заключён договор перевозчика: `ORGANIZER` (организатор перевозок) | `BANK` (эквайринг — на такие договоры вешаются TID) | `CARDS_DISTRIBUTOR` | `KRS` (контрольно-ревизионная служба — ссылка на `ASOP_AUDIT_SERVICES` через `AUDIT_SERVICE_ID`); CHECK `chk_contracts_contractor` требует `CARRIER_ID` для ORGANIZER/BANK, `CARDS_DISTRIBUTOR_ID` для CARDS_DISTRIBUTOR и `AUDIT_SERVICE_ID` для KRS. Актуальность договора = `STATUS='ACTIVE'` + `START_DATE <= now <= COALESCE(END_DATE, ∞)`. `ContractUpdateRequest` имеет флаги `clearCarrierId`/`clearCardsDistributorId`/`clearAuditServiceId` (Boolean) чтобы различить "не передано" (не менять) от "обнулить". Валидация типов/сторон дублируется в `ContractService.create/update` (IllegalArgumentException → 400) до удара по DB CHECK.
 - **Carrier-service ExceptionHandler**: `@RestControllerAdvice` ловит `IllegalArgumentException`/`IllegalStateException` (валидация) и `DataIntegrityViolationException` (DB CHECK/FK нарушения) → 400.
 
 ## Seed data (справочники для дельты/полной выкачки)
@@ -934,11 +934,13 @@ FK: fk_gps_vehicle→ASOP_VEHICLES (CASCADE), fk_gps_path→ASOP_PATHS, fk_gps_s
 
 Веб: `api/reports.ts` + `api/reports-shifts.ts` + `api/reports-benefit.ts` + `api/reports-shift-list.ts` + `api/reports-z-report.ts` + `api/reports-distributor-z.ts`, страницы в `pages/reports/` (`TripRegistrationReportPage`/`ShiftReportPage`/`BenefitReportPage`/`ShiftListReportPage`/`ZReportPage`/`DistributorZReportPage`), общее `columns.ts` (`REPORT_COLUMNS`/`SHIFT_REPORT_COLUMNS`/`BENEFIT_REPORT_COLUMNS`/`SHIFT_LIST_REPORT_COLUMNS`/`Z_REPORT_COLUMNS`/`Z_REPORT_SEGMENT_COLUMNS`/`DISTRIBUTOR_Z_REPORT_COLUMNS`, `formatPct`) и `excelXml.ts` (SpreadsheetML-выгрузка, листы «Строки»+«Итоги», `downloadExcelXml`/`downloadShiftExcelXml`/`downloadBenefitExcelXml`/`downloadShiftListExcelXml`/`downloadZReportExcelXml`/`downloadDistributorZReportExcelXml`). Все шесть страниц: `filters-panel`/`filters-row`/`field`, кнопка «Построить отчёт» + «Выгрузить в Excel», `report-summary`/`report-totals`, `applied`-состояние не сбрасывается при смене фильтров (авто-refetch после первого построения). Демо-данные — `infrastructure/docker/seed-data-report-demo.sql`.
 
-## КРС-приложение (промпт 020 / 020.1)
+## КРС-приложение (промпт 020 / 020.1 / 020.2)
 
 Android-приложение для контролёров КРС (`frontend/android-krs`, standalone Gradle-сборка, composite `android-nfc`, **включён в корневой `settings.gradle.kts`** как `includeBuild("frontend/android-krs")`) получает данные рейса с терминала по **NFC + Bluetooth Classic handover** и выполняет offline-проверки пассажирских карт.
 
 **Промпт 020.1** — рефакторинг: VCM1-only, вход по карте КРС-сотрудника, исправлены критические баги handover, backend-таблицы `ASOP_AUDIT_TASK_PATHS`/`ASOP_AUDIT_INSPECTION_DETAILS`, DB-фильтрация, валидация статусов.
+
+**Промпт 020.2** — рефакторинг: `ASOP_CONTRACTS` связана с `ASOP_AUDIT_SERVICES` через `AUDIT_SERVICE_ID` при `CONTRACTOR_TYPE='KRS'`; `ASOP_AUDIT_INSPECTIONS` больше не содержит `TASK_ID`, связь M2M через `ASOP_AUDIT_INSPECTION_TASKS`; web-admin — отдельный раздел «КРС» со справочниками и операциями.
 
 ### Архитектура handover
 
@@ -968,10 +970,14 @@ Android KRS (controller)  ←── NFC APDU ──►  Android Terminal (Feitia
 ### Backend
 
 - `audit-service`: CRUD `audit-tasks`, `audit-brigades`, `audit-brigade-members`, `audit-inspections`; delta endpoints `/api/v1/audit/tasks/delta`, `/api/v1/audit/brigades/delta`, `/api/v1/audit/brigade-members/delta`.
+- `carrier-service`: договоры с `CONTRACTOR_TYPE='KRS'` привязаны к `ASOP_AUDIT_SERVICES` через `AUDIT_SERVICE_ID`; валидация в `ContractService.create/update`.
 - Схема:
+  - `ASOP_CONTRACTS.AUDIT_SERVICE_ID` — nullable FK на `ASOP_AUDIT_SERVICES`, обязателен при `CONTRACTOR_TYPE='KRS'`.
   - `ASOP_AUDIT_TASK_PATHS` — пути задания (вынесены из JSON `pathIds`).
+  - `ASOP_AUDIT_INSPECTIONS` — акты проверок (без `TASK_ID`).
+  - `ASOP_AUDIT_INSPECTION_TASKS` — связь M2M актов с заданиями.
   - `ASOP_AUDIT_INSPECTION_DETAILS` — детали проверенных пассажиров (вынесены из `metadata` JSONB).
-- `AuditService`: DB-фильтрация `listTasks` (без загрузки всех строк в память), валидация переходов статусов заданий/бригад (`createTask()` всегда `DRAFT`, `updateTask()` меняет статус только через `setTaskStatus()`), валидация `createInspection()` (задание `OPEN`/`IN_PROGRESS`, контролёр — член бригады), транзакционное сохранение путей и деталей.
+- `AuditService`: DB-фильтрация `listTasks` (без загрузки всех строк в память), валидация переходов статусов заданий/бригад (`createTask()` всегда `DRAFT`, `updateTask()` меняет статус только через `setTaskStatus()`), валидация `createInspection()` (хотя бы один `taskId`, все задания `OPEN`/`IN_PROGRESS`, контролёр — член бригады или имеет роль `KRS_ADMIN`), транзакционное сохранение путей, M2M-ссылок и деталей.
 - `AuditCommandConsumer`: слушает `asop.audit.commands`, вызывает `AuditService.createTask()`, публикует `CommandResult` в `asop.audit.events`.
 - Proto: `AuditTasksRow`, `AuditBrigadesRow`, `AuditBrigadeMembersRow` + `DeltaChunk` поля 48/49/50.
 - `MasterRegistry`: `asop_audit_tasks`/`brigades`/`brigade_members` → audit-service.
@@ -979,11 +985,24 @@ Android KRS (controller)  ←── NFC APDU ──►  Android Terminal (Feitia
 
 ### Web-admin
 
-- Страница «Задания КРС» (`/audit-tasks`, `pages/AuditTasks.tsx`, `api/auditTasks.ts` + `api/auditInspections.ts`):
-  - вкладки «Задания», «Бригады», «Акты проверок»;
-  - форма задания: выбор `issuerType` (`CARRIER`/`ORGANIZER`), зависимый dropdown `carrierId`/`organizerId`, dropdown `routeId`, мультиселект `pathIds`, dropdown `assignedAuditServiceId`; статус меняется только кнопками Открыть/Закрыть;
-  - форма бригады: dropdown `taskId`, бригадир фильтруется по роли `KRS_FOREMAN`, контролёры — по роли `KRS_CONTROLLER`, при добавлении контролёра указывается `deviceSerial`;
-  - детализация каждого акта проверки.
+Отдельный раздел «КРС» в Sidebar:
+- `/krs/services` — справочник служб КРС (`pages/krs/KrsServicesPage.tsx`, `api/routes.ts`).
+- `/krs/contracts` — договоры с КРС (`pages/krs/KrsContractsPage.tsx`, `api/contracts.ts`): только `CONTRACTOR_TYPE='KRS'`, ссылка на службу через `auditServiceId`.
+- `/krs/users` — привязка пользователей к службам КРС (`pages/krs/KrsUsersPage.tsx`, `api/routes.ts`).
+- `/krs/tasks` — операционные задания КРС (`pages/krs/KrsTasksPage.tsx`, `api/auditTasks.ts`):
+  - форма задания: выбор `issuerType` (`CARRIER`/`ORGANIZER`), зависимый dropdown `carrierId`/`organizerId`, dropdown `routeId`, мультиселект `pathIds`, dropdown `assignedAuditServiceId`; статус меняется только кнопками Открыть/Закрыть.
+- `/krs/brigades` — бригады КРС (`pages/krs/KrsBrigadesPage.tsx`, `api/auditTasks.ts`):
+  - dropdown `taskId`, бригадир фильтруется по роли `KRS_FOREMAN`, контролёры — по роли `KRS_CONTROLLER`, при добавлении контролёра указывается `deviceSerial`.
+- `/krs/inspections` — акты проверок, только просмотр/detalization (`pages/krs/KrsInspectionsPage.tsx`, `api/auditInspections.ts`).
+
+Старые пути `/audit-tasks` и `/user-krs` удалены из Sidebar и роутов.
+
+### Исправления и доработки (2026-10-28)
+
+- `GET /api/v1/audit/brigades` — список бригад с опциональным `?taskId=...` для страницы «Бригады КРС» (устранён 405).
+- Глобальный фильтр слева работает на справочниках КРС: backend-фильтры по `regionId`/`carrierId` для `/api/v1/audit-services`, `/api/v1/contracts` (включая `KRS`), `/api/v1/user-krs`; frontend-страницы `KrsServicesPage`, `KrsContractsPage`, `KrsUsersPage` и общая `ContractsPage` передают параметры фильтра.
+- Исправлено создание заданий/бригад/актов: `R2dbcEntityTemplate.insert()` вместо `ReactiveCrudRepository.save()` для новых сущностей; `AuditTaskPathEntity` приведена к схеме БД (убраны `created_at`/`updated_at`).
+- На странице «Пользователи КРС» dropdown «Пользователь» тоже фильтруется глобальным фильтром.
 
 ### Сборка
 

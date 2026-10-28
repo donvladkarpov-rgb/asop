@@ -31,8 +31,16 @@ const contractorItems = [
   { to: '/cards-distributors', label: 'Дистрибьюторы карт', icon: '📦' },
   { to: '/contracts', label: 'Договоры', icon: '📄' },
   { to: '/fiscalization', label: 'Фискализация', icon: '🧾' },
-  { to: '/audit-tasks', label: 'Задания КРС', icon: '🔍' },
   { to: '/contract-routes', label: 'Связи договор-маршрут', icon: '🔗' },
+];
+
+const krsItems = [
+  { to: '/krs/services', label: 'Службы КРС', icon: '🔍' },
+  { to: '/krs/contracts', label: 'Договоры КРС', icon: '📄' },
+  { to: '/krs/users', label: 'Пользователи КРС', icon: '👤' },
+  { to: '/krs/tasks', label: 'Задания КРС', icon: '📋' },
+  { to: '/krs/brigades', label: 'Бригады КРС', icon: '🛡️' },
+  { to: '/krs/inspections', label: 'Акты проверок', icon: '📑' },
 ];
 
 const securityItems = [
@@ -40,7 +48,6 @@ const securityItems = [
   { to: '/user-roles', label: 'Роли пользователей', icon: '🔑' },
   { to: '/user-carriers', label: 'Перевозчики пользователей', icon: '🚌' },
   { to: '/user-distributors', label: 'Дистрибьюторы пользователей', icon: '📦' },
-  { to: '/user-krs', label: 'КРС пользователей', icon: '🔍' },
   { to: '/user-regions', label: 'Регионы пользователей', icon: '🗺️' },
   { to: '/user-benefits', label: 'Льготы пользователей', icon: '🎫' },
 ];
@@ -164,6 +171,22 @@ export function Sidebar() {
         <CollapsibleSection label="Пользователи и Безопасность">
           <nav className="sidebar-nav">
             {securityItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cn('nav-link', isActive && 'active')
+                }
+              >
+                <span className="nav-icon">{item.icon}</span>
+                <span className="nav-label">{item.label}</span>
+              </NavLink>
+            ))}
+          </nav>
+        </CollapsibleSection>
+        <CollapsibleSection label="КРС" defaultOpen={true}>
+          <nav className="sidebar-nav">
+            {krsItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

@@ -120,7 +120,7 @@ class Repository(context: Context) {
             )
         }
         return InspectionRequest(
-            taskId = UUID.fromString(taskId),
+            taskIds = listOf(UUID.fromString(taskId)),
             controllerUserId = UUID.fromString(controllerUserId),
             pathId = null,
             pathName = null,

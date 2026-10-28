@@ -1,7 +1,7 @@
 import apiClient from './client';
 import type { Contract } from '../types/reference';
 
-export const getContracts = (params?: { carrierId?: string; cardsDistributorId?: string }) =>
+export const getContracts = (params?: { carrierId?: string; cardsDistributorId?: string; auditServiceId?: string; contractorType?: string; regionId?: string }) =>
   apiClient.get<Contract[]>('/contracts', { params }).then((r) => r.data);
 
 export const getContract = (id: string) =>

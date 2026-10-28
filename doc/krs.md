@@ -97,7 +97,8 @@ Drawer → «Передать данные КРС»:
 - `ASOP_AUDIT_TASK_PATHS` — пути задания (prompt 020.1, вынесено из JSON).
 - `ASOP_AUDIT_BRIGADES` — бригады.
 - `ASOP_AUDIT_BRIGADE_MEMBERS` — члены бригад.
-- `ASOP_AUDIT_INSPECTIONS` — акты проверок.
+- `ASOP_AUDIT_INSPECTIONS` — акты проверок (без прямой ссылки на задание).
+- `ASOP_AUDIT_INSPECTION_TASKS` — связь M2M актов проверок с заданиями (prompt 020.2).
 - `ASOP_AUDIT_INSPECTION_DETAILS` — детали проверенных пассажиров (prompt 020.1, вынесено из JSONB `metadata`).
 
 ### API
@@ -124,24 +125,30 @@ Drawer → «Передать данные КРС»:
 `closeTask` автоматически закрывает активную бригаду.
 
 `createInspection()` проверяет:
-- задание находится в статусе `OPEN` или `IN_PROGRESS`;
-- `controllerUserId` является действующим членом бригады задания.
+- передан хотя бы один `taskId`;
+- все указанные задания находятся в статусе `OPEN` или `IN_PROGRESS`;
+- `controllerUserId` является действующим членом бригады одного из заданий либо имеет роль `KRS_ADMIN`;
+- сохраняет M2M-ссылки в `ASOP_AUDIT_INSPECTION_TASKS`.
 
 ## Web-admin
 
-Страница `/audit-tasks`:
-- Вкладки «Задания», «Бригады», «Акты проверок».
-- Форма задания:
-  - выбор `issuerType` = `CARRIER`/`ORGANIZER`;
-  - при `CARRIER` — dropdown `carrierId`, при `ORGANIZER` — dropdown `organizerId`;
-  - dropdown `assignedAuditServiceId`, `routeId`, мультиселект `pathIds`;
-  - поле «Статус» убрано из формы, переходы выполняются через кнопки Открыть/Закрыть.
-- Форма бригады:
-  - dropdown `taskId`;
-  - бригадир фильтруется по роли `KRS_FOREMAN`;
-  - контролёры фильтруются по роли `KRS_CONTROLLER`;
-  - при добавлении контролёра можно указать `deviceSerial` (ANDROID_ID).
-- Детализация актов проверок.
+Раздел «КРС» в Sidebar содержит:
+- `/krs/services` — справочник служб КРС (`ASOP_AUDIT_SERVICES`).
+- `/krs/contracts` — договоры с КРС (`ASOP_CONTRACTS.CONTRACTOR_TYPE = 'KRS'`, ссылка на службу через `AUDIT_SERVICE_ID`).
+- `/krs/users` — привязка пользователей к службам КРС.
+- `/krs/tasks` — операционные задания КРС.
+  - Форма задания:
+    - выбор `issuerType` = `CARRIER`/`ORGANIZER`;
+    - при `CARRIER` — dropdown `carrierId`, при `ORGANIZER` — dropdown `organizerId`;
+    - dropdown `assignedAuditServiceId`, `routeId`, мультиселект `pathIds`;
+    - поле «Статус» убрано из формы, переходы выполняются через кнопки Открыть/Закрыть.
+- `/krs/brigades` — бригады КРС.
+  - Форма бригады:
+    - dropdown `taskId`;
+    - бригадир фильтруется по роли `KRS_FOREMAN`;
+    - контролёры фильтруются по роли `KRS_CONTROLLER`;
+    - при добавлении контролёра можно указать `deviceSerial` (ANDROID_ID).
+- `/krs/inspections` — акты проверок (только просмотр/detalization).
 
 ## Сборка
 
@@ -175,6 +182,22 @@ cd frontend/web-admin && npm run build
 8. **Web-admin формы** — фильтрация бригадиров/контролёров по ролям, `deviceSerial`, поддержка `issuerType`.
 9. **Валидация `createInspection()`** — проверка статуса задания и членства контролёра в бригаде.
 10. **Guard handover** — передача данных возможна только при открытом рейсе.
+
+## Исправления и доработки (2026-10-28)
+
+1. **Список бригад в web-admin** — добавлен `GET /api/v1/audit/brigades` с опциональным `?taskId=...` (`AuditApi.listBrigades`, `AuditService.listBrigades`, `AuditBrigadeRepository.findByDeletedAtIsNull`). Устранена ошибка 405 на странице «Бригады КРС».
+
+2. **Глобальные фильтры для справочников КРС** — левый фильтр региона/перевозчика теперь работает на страницах «Службы КРС», «Договоры КРС», «Пользователи КРС»:
+   - `GET /api/v1/audit-services?regionId=&carrierId=` — фильтр по региону через `organizer_territories`/`territories` (ORGANIZER) и `carriers.region_id` (CARRIER).
+   - `GET /api/v1/contracts?regionId=` — фильтр по региону для всех `contractorType`, включая `KRS` (через `audit_services`).
+   - `GET /api/v1/user-krs?regionId=&carrierId=` — фильтр по региону/перевозчику через службу КРС.
+   - Frontend (`KrsServicesPage`, `KrsContractsPage`, `KrsUsersPage`, `ContractsPage`) передаёт параметры глобального фильтра в запросы.
+
+3. **Создание задания/бригады/акта** — устранён `Internal Server Error`:
+   - В `AuditService.createTask`, `createBrigade`, `createInspection` и при обновлении путей в `updateTask` новые сущности вставляются через `R2dbcEntityTemplate.insert()` вместо `ReactiveCrudRepository.save()`, т.к. заранее сгенерированный UUID заставлял Spring Data делать UPDATE.
+   - Из `AuditTaskPathEntity` убраны поля `createdAt`/`updatedAt`, которых нет в таблице `ASOP_AUDIT_TASK_PATHS`.
+
+4. **Фильтрация комбиков на «Пользователи КРС»** — dropdown «Пользователь» теперь фильтруется по `regionId`/`carrierId` из глобального фильтра; dropdown «КРС» уже фильтровался ранее.
 
 ## Ограничения и TODO
 

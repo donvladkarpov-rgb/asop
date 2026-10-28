@@ -129,6 +129,10 @@ class AuditController(
             .map { ResponseEntity.ok(it) }
     }
 
+    override fun listBrigades(taskId: UUID?): Flux<AuditBrigadeResponse> {
+        return auditService.listBrigades(taskId)
+    }
+
     override fun getBrigade(id: UUID): Mono<ResponseEntity<AuditBrigadeResponse>> {
         return auditService.getBrigade(id)
             .map { ResponseEntity.ok(it) }

@@ -181,6 +181,7 @@ export interface Contract {
   contractorType?: string;
   carrierId?: string;
   cardsDistributorId?: string;
+  auditServiceId?: string;
   contractNumber: string;
   startDate: string;
   endDate?: string;
@@ -334,7 +335,7 @@ export interface AuditInspectionDetail {
 export interface AuditInspection {
   id: string;
   brigadeId: string;
-  taskId: string;
+  taskIds: string[];
   controllerUserId: string;
   pathId?: string | null;
   pathName?: string | null;

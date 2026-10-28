@@ -15,6 +15,8 @@ data class ContractCreateRequest(
 
     val cardsDistributorId: UUID? = null,
 
+    val auditServiceId: UUID? = null,
+
     @field:NotBlank(message = "Contract number is required")
     @field:Size(max = 100, message = "Contract number must be less than 100 characters")
     val contractNumber: String,

@@ -20,7 +20,7 @@ interface KrsApi {
 }
 
 data class InspectionRequest(
-    val taskId: UUID,
+    val taskIds: List<UUID>,
     val controllerUserId: UUID,
     val pathId: UUID?,
     val pathName: String?,
@@ -48,7 +48,7 @@ data class PassengerCheckDetail(
 
 data class InspectionResponse(
     val id: UUID,
-    val taskId: UUID,
+    val taskIds: List<UUID>,
     val controllerUserId: UUID,
     val status: String
 )

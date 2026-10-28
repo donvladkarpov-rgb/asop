@@ -24,7 +24,10 @@ interface ContractApi {
     @GetMapping
     fun listContracts(
         @RequestParam(required = false) carrierId: UUID? = null,
-        @RequestParam(required = false) cardsDistributorId: UUID? = null
+        @RequestParam(required = false) cardsDistributorId: UUID? = null,
+        @RequestParam(required = false) auditServiceId: UUID? = null,
+        @RequestParam(required = false) contractorType: String? = null,
+        @RequestParam(required = false) regionId: UUID? = null
     ): Flux<ContractResponse>
 
     @GetMapping("/{id}")

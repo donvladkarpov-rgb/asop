@@ -9,11 +9,45 @@ import java.util.UUID
 @Service
 class UserKrsService(private val db: DatabaseClient) {
 
-    fun list(userId: String?, auditServiceId: String?): Flux<Map<String, Any?>> {
+    fun list(userId: String?, auditServiceId: String?, regionId: UUID? = null, carrierId: UUID? = null): Flux<Map<String, Any?>> {
         val conditions = mutableListOf<String>()
         val params = mutableMapOf<String, Any>()
         if (userId != null) { conditions.add("uk.user_id = :userId"); params["userId"] = UUID.fromString(userId) }
         if (auditServiceId != null) { conditions.add("uk.audit_service_id = :auditServiceId"); params["auditServiceId"] = UUID.fromString(auditServiceId) }
+        if (regionId != null) {
+            conditions.add(
+                """
+                EXISTS (
+                  SELECT 1 FROM ASOP_AUDIT_SERVICES s2
+                  WHERE s2.audit_service_id = uk.audit_service_id
+                    AND (
+                      (s2.issuer_type = 'CARRIER' AND EXISTS (
+                          SELECT 1 FROM ASOP_CARRIERS c WHERE c.carrier_id = s2.carrier_id AND c.region_id = :regionId
+                      ))
+                      OR (s2.issuer_type = 'ORGANIZER' AND EXISTS (
+                          SELECT 1 FROM ASOP_ORGANIZER_TERRITORIES ot
+                          JOIN ASOP_TERRITORIES t ON ot.territory_id = t.territory_id
+                          WHERE ot.organizer_id = s2.organizer_id AND t.region_id = :regionId
+                      ))
+                    )
+                )
+                """.trimIndent()
+            )
+            params["regionId"] = regionId
+        }
+        if (carrierId != null) {
+            conditions.add(
+                """
+                EXISTS (
+                  SELECT 1 FROM ASOP_AUDIT_SERVICES s2
+                  WHERE s2.audit_service_id = uk.audit_service_id
+                    AND s2.issuer_type = 'CARRIER'
+                    AND s2.carrier_id = :carrierId
+                )
+                """.trimIndent()
+            )
+            params["carrierId"] = carrierId
+        }
         conditions.add("uk.deleted_at IS NULL")
         val where = "WHERE ${conditions.joinToString(" AND ")}"
         val sql = """

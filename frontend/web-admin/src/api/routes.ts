@@ -448,7 +448,7 @@ export interface UserKrs {
   lastNameInitial?: string | null;
 }
 
-export const getUserKrs = (params?: { userId?: string; auditServiceId?: string }): Promise<UserKrs[]> =>
+export const getUserKrs = (params?: { userId?: string; auditServiceId?: string; regionId?: string; carrierId?: string }): Promise<UserKrs[]> =>
   apiClient.get<UserKrs[]>('/user-krs', { params }).then((r) => r.data ?? []);
 export const createUserKrs = (data: { userId: string; auditServiceId: string }) =>
   apiClient.post<UserKrs>('/user-krs', data).then((r) => r.data);
@@ -461,11 +461,22 @@ export interface AuditService {
   serviceCode: string;
   serviceName: string;
   issuerType: string;
+  organizerId?: string;
+  carrierId?: string;
   isActive?: boolean;
 }
 
-export const getAuditServices = (): Promise<AuditService[]> =>
-  apiClient.get<AuditService[]>('/audit-services').then((r) => r.data ?? []);
+export const getAuditServices = (params?: { regionId?: string; carrierId?: string }): Promise<AuditService[]> =>
+  apiClient.get<AuditService[]>('/audit-services', { params }).then((r) => r.data ?? []);
+
+export const createAuditService = (data: Omit<AuditService, 'auditServiceId'> & { auditServiceId?: string }) =>
+  apiClient.post<AuditService>('/audit-services', data).then((r) => r.data);
+
+export const updateAuditService = (id: string, data: Partial<AuditService>) =>
+  apiClient.put<AuditService>(`/audit-services/${id}`, data).then((r) => r.data);
+
+export const deleteAuditService = (id: string) =>
+  apiClient.delete(`/audit-services/${id}`);
 
 // Suppress unused warning for helper
 export { stripId, normalize };

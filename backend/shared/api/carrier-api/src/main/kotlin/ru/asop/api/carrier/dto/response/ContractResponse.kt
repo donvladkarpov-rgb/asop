@@ -10,6 +10,7 @@ data class ContractResponse(
     val contractorType: String?,
     val carrierId: UUID?,
     val cardsDistributorId: UUID?,
+    val auditServiceId: UUID?,
     val contractNumber: String,
     val startDate: LocalDate,
     val endDate: LocalDate?,

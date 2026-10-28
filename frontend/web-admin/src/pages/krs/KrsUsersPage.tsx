@@ -1,12 +1,23 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getUserKrs, createUserKrs, deleteUserKrs, getAdminUsers, getAuditServices } from '../../api/routes';
+import { useGlobalFilter } from '../../contexts/GlobalFilterContext';
 
-export function UserKrsPage() {
+export function KrsUsersPage() {
   const qc = useQueryClient();
-  const { data, isLoading, error } = useQuery({ queryKey: ['user-krs'], queryFn: () => getUserKrs() });
-  const { data: users } = useQuery({ queryKey: ['admin-users', '', ''], queryFn: () => getAdminUsers() });
-  const { data: auditServices } = useQuery({ queryKey: ['audit-services'], queryFn: getAuditServices });
+  const { regionId: globalRegionId, carrierId: globalCarrierId } = useGlobalFilter();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['user-krs', globalRegionId, globalCarrierId],
+    queryFn: () => getUserKrs({ regionId: globalRegionId || undefined, carrierId: globalCarrierId || undefined })
+  });
+  const { data: users } = useQuery({
+    queryKey: ['admin-users', globalRegionId, globalCarrierId],
+    queryFn: () => getAdminUsers({ regionId: globalRegionId || undefined, carrierId: globalCarrierId || undefined })
+  });
+  const { data: auditServices } = useQuery({
+    queryKey: ['audit-services', globalRegionId, globalCarrierId],
+    queryFn: () => getAuditServices({ regionId: globalRegionId || undefined, carrierId: globalCarrierId || undefined })
+  });
   const [formError, setFormError] = useState<string | null>(null);
   const [userId, setUserId] = useState('');
   const [krsId, setKrsId] = useState('');
@@ -33,7 +44,7 @@ export function UserKrsPage() {
   return (
     <div>
       <div className="page-header">
-        <h1>КРС пользователей</h1>
+        <h1>Пользователи КРС</h1>
       </div>
 
       <div className="form-card" style={{ marginBottom: 20 }}>

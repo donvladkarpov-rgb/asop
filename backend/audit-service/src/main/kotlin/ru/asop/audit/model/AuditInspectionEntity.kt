@@ -10,7 +10,6 @@ import java.util.UUID
 data class AuditInspectionEntity(
     @Id
     val inspectionId: UUID,
-    val taskId: UUID,
     val brigadeId: UUID,
     val controllerUserId: UUID,
     val controllerSessionId: UUID? = null,

@@ -13,6 +13,8 @@ data class ContractUpdateRequest(
 
     val cardsDistributorId: UUID? = null,
 
+    val auditServiceId: UUID? = null,
+
     @field:Size(max = 100, message = "Contract number must be less than 100 characters")
     val contractNumber: String? = null,
 
@@ -29,5 +31,7 @@ data class ContractUpdateRequest(
 
     val clearCarrierId: Boolean = false,
 
-    val clearCardsDistributorId: Boolean = false
+    val clearCardsDistributorId: Boolean = false,
+
+    val clearAuditServiceId: Boolean = false
 )

@@ -7,7 +7,7 @@ import java.util.UUID
 data class AuditInspectionResponse(
     val id: UUID,
     val brigadeId: UUID,
-    val taskId: UUID,
+    val taskIds: List<UUID>,
     val controllerUserId: UUID,
     val pathId: UUID?,
     val pathName: String?,

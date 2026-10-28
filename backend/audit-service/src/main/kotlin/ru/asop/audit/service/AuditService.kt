@@ -2,6 +2,7 @@ package ru.asop.audit.service
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.data.domain.Pageable
+import org.springframework.data.r2dbc.core.R2dbcEntityTemplate
 import org.springframework.r2dbc.core.DatabaseClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.reactive.TransactionalOperator
@@ -21,6 +22,7 @@ import ru.asop.audit.model.AuditBrigadeMemberEntity
 import ru.asop.audit.model.AuditBrigadeStatus
 import ru.asop.audit.model.AuditInspectionDetailEntity
 import ru.asop.audit.model.AuditInspectionEntity
+import ru.asop.audit.model.AuditInspectionTaskEntity
 import ru.asop.audit.model.AuditTaskDeltaDto
 import ru.asop.audit.model.AuditTaskEntity
 import ru.asop.audit.model.AuditTaskPathEntity
@@ -29,6 +31,7 @@ import ru.asop.audit.repository.AuditBrigadeMemberRepository
 import ru.asop.audit.repository.AuditBrigadeRepository
 import ru.asop.audit.repository.AuditInspectionDetailRepository
 import ru.asop.audit.repository.AuditInspectionRepository
+import ru.asop.audit.repository.AuditInspectionTaskRepository
 import ru.asop.audit.repository.AuditTaskPathRepository
 import ru.asop.audit.repository.AuditTaskRepository
 import ru.asop.common.util.UuidUtils
@@ -44,9 +47,11 @@ class AuditService(
     private val auditBrigadeMemberRepository: AuditBrigadeMemberRepository,
     private val auditInspectionRepository: AuditInspectionRepository,
     private val auditInspectionDetailRepository: AuditInspectionDetailRepository,
+    private val auditInspectionTaskRepository: AuditInspectionTaskRepository,
     private val transactionalOperator: TransactionalOperator,
     private val objectMapper: ObjectMapper,
-    private val db: DatabaseClient
+    private val db: DatabaseClient,
+    private val template: R2dbcEntityTemplate
 ) {
 
     // ---------- Tasks ----------
@@ -84,8 +89,8 @@ class AuditService(
         }
 
         return transactionalOperator.transactional(
-            auditTaskRepository.save(entity)
-                .then(auditTaskPathRepository.saveAll(paths).collectList())
+            template.insert(entity)
+                .thenMany(Flux.fromIterable(paths).flatMap { template.insert(it) })
                 .then(getTaskWithPaths(taskId))
         )
     }
@@ -182,7 +187,7 @@ class AuditService(
                         val pathsMono = if (updatedPathIds != null) {
                             auditTaskPathRepository.deleteByTaskId(id)
                                 .thenMany(
-                                    auditTaskPathRepository.saveAll(
+                                    Flux.fromIterable(
                                         updatedPathIds.map { pathId ->
                                             AuditTaskPathEntity(
                                                 taskPathId = UuidUtils.newId(),
@@ -190,7 +195,7 @@ class AuditService(
                                                 pathId = pathId
                                             )
                                         }
-                                    ).collectList()
+                                    ).flatMap { template.insert(it) }
                                 )
                                 .then()
                         } else {
@@ -297,8 +302,8 @@ class AuditService(
         }
 
         return transactionalOperator.transactional(
-            auditBrigadeRepository.save(brigade)
-                .then(auditBrigadeMemberRepository.saveAll(members).collectList())
+            template.insert(brigade)
+                .thenMany(Flux.fromIterable(members).flatMap { template.insert(it) })
                 .then(getBrigadeWithMembers(brigadeId))
         )
     }
@@ -309,6 +314,16 @@ class AuditService(
 
     fun getBrigadeByTask(taskId: UUID): Mono<AuditBrigadeResponse> {
         return auditBrigadeRepository.findByTaskIdAndDeletedAtIsNull(taskId)
+            .flatMap { getBrigadeWithMembers(it.brigadeId) }
+    }
+
+    fun listBrigades(taskId: UUID?): Flux<AuditBrigadeResponse> {
+        val flux = if (taskId != null) {
+            auditBrigadeRepository.findByTaskId(taskId)
+        } else {
+            auditBrigadeRepository.findByDeletedAtIsNull()
+        }
+        return flux.filter { it.deletedAt == null }
             .flatMap { getBrigadeWithMembers(it.brigadeId) }
     }
 
@@ -363,38 +378,57 @@ class AuditService(
     // ---------- Inspections ----------
 
     fun createInspection(request: AuditInspectionCreateRequest): Mono<AuditInspectionResponse> {
-        return auditTaskRepository.findById(request.taskId)
-            .switchIfEmpty(Mono.error(IllegalStateException("Task not found: ${request.taskId}")))
-            .flatMap { task ->
-                val taskStatus = try {
-                    AuditTaskStatus.valueOf(task.status)
-                } catch (e: IllegalArgumentException) {
-                    return@flatMap Mono.error<AuditTaskEntity>(IllegalStateException("Unknown task status: ${task.status}"))
+        if (request.taskIds.isEmpty()) {
+            return Mono.error(IllegalArgumentException("taskIds must not be empty"))
+        }
+        val taskIds = request.taskIds.toSet().toList()
+
+        return Flux.fromIterable(taskIds)
+            .flatMap { auditTaskRepository.findById(it) }
+            .collectList()
+            .flatMap { tasks: List<AuditTaskEntity> ->
+                if (tasks.size != taskIds.size) {
+                    val found = tasks.map { it.taskId }.toSet()
+                    val missing = taskIds.filter { it !in found }
+                    return@flatMap Mono.error<List<AuditTaskEntity>>(IllegalStateException("Tasks not found: $missing"))
                 }
-                if (taskStatus !in listOf(AuditTaskStatus.OPEN, AuditTaskStatus.IN_PROGRESS)) {
-                    return@flatMap Mono.error<AuditTaskEntity>(
-                        IllegalStateException("Task must be OPEN or IN_PROGRESS to create inspection")
+                val invalid = tasks.filter { task ->
+                    val status = try {
+                        AuditTaskStatus.valueOf(task.status)
+                    } catch (e: IllegalArgumentException) {
+                        return@flatMap Mono.error<List<AuditTaskEntity>>(IllegalStateException("Unknown task status: ${task.status}"))
+                    }
+                    status !in listOf(AuditTaskStatus.OPEN, AuditTaskStatus.IN_PROGRESS)
+                }
+                if (invalid.isNotEmpty()) {
+                    return@flatMap Mono.error<List<AuditTaskEntity>>(
+                        IllegalStateException("All tasks must be OPEN or IN_PROGRESS to create inspection")
                     )
                 }
-                Mono.just(task)
+                Mono.just(tasks)
             }
-            .flatMap {
-                auditBrigadeRepository.findByTaskIdAndDeletedAtIsNull(request.taskId)
-                    .switchIfEmpty(Mono.error(IllegalStateException("Brigade not found for task ${request.taskId}")))
+            .flatMap { tasks: List<AuditTaskEntity> ->
+                // Бригада должна существовать хотя бы для одного из заданий
+                val firstTaskId = tasks.first().taskId
+                auditBrigadeRepository.findByTaskIdAndDeletedAtIsNull(firstTaskId)
+                    .switchIfEmpty(Mono.error(IllegalStateException("Brigade not found for task $firstTaskId")))
             }
             .flatMap { brigade ->
-                auditBrigadeMemberRepository.findByBrigadeIdAndUserIdAndDeletedAtIsNull(
-                    brigade.brigadeId,
-                    request.controllerUserId
-                )
-                    .switchIfEmpty(
-                        Mono.error(
+                Mono.zip(
+                    auditBrigadeMemberRepository.findByBrigadeIdAndUserIdAndDeletedAtIsNull(
+                        brigade.brigadeId,
+                        request.controllerUserId
+                    ).hasElement(),
+                    isKrsAdmin(request.controllerUserId)
+                ) { isMember, isAdmin -> isMember || isAdmin }
+                    .flatMap { allowed ->
+                        if (allowed) Mono.just(brigade)
+                        else Mono.error(
                             IllegalStateException(
-                                "Controller ${request.controllerUserId} is not a member of brigade ${brigade.brigadeId}"
+                                "Controller ${request.controllerUserId} is not a member of brigade ${brigade.brigadeId} and is not KRS_ADMIN"
                             )
                         )
-                    )
-                    .map { brigade }
+                    }
             }
             .flatMap { brigade ->
                 val now = Instant.now()
@@ -405,7 +439,6 @@ class AuditService(
 
                 val entity = AuditInspectionEntity(
                     inspectionId = UuidUtils.newId(),
-                    taskId = request.taskId,
                     brigadeId = brigade.brigadeId,
                     controllerUserId = request.controllerUserId,
                     pathId = request.pathId,
@@ -423,8 +456,15 @@ class AuditService(
                 )
 
                 transactionalOperator.transactional(
-                    auditInspectionRepository.save(entity)
+                    template.insert(entity)
                         .flatMap { saved ->
+                            val links = taskIds.map { taskId ->
+                                AuditInspectionTaskEntity(
+                                    inspectionTaskId = UuidUtils.newId(),
+                                    inspectionId = saved.inspectionId,
+                                    taskId = taskId
+                                )
+                            }
                             val details = request.details.map { detail ->
                                 AuditInspectionDetailEntity(
                                     detailId = UuidUtils.newId(),
@@ -441,12 +481,20 @@ class AuditService(
                                     longitude = detail.longitude
                                 )
                             }
-                            auditInspectionDetailRepository.saveAll(details).collectList()
+                            Flux.fromIterable(links).flatMap { template.insert(it) }.then()
+                                .thenMany(Flux.fromIterable(details).flatMap { template.insert(it) }).then()
                                 .then(getInspectionWithDetails(saved.inspectionId))
                         }
                 )
             }
     }
+
+    private fun isKrsAdmin(userId: UUID): Mono<Boolean> =
+        db.sql("SELECT 1 FROM ASOP_USER_ROLES ur JOIN ASOP_ROLES r ON ur.role_id = r.role_id WHERE ur.user_id = :userId AND r.role_name = 'KRS_ADMIN' AND ur.deleted_at IS NULL LIMIT 1")
+            .bind("userId", userId)
+            .map { true }
+            .first()
+            .defaultIfEmpty(false)
 
     fun getInspection(id: UUID): Mono<AuditInspectionResponse> {
         return getInspectionWithDetails(id)
@@ -454,7 +502,8 @@ class AuditService(
 
     fun listInspections(taskId: UUID?, controllerUserId: UUID?): Flux<AuditInspectionResponse> {
         val flux = when {
-            taskId != null -> auditInspectionRepository.findByTaskId(taskId)
+            taskId != null -> auditInspectionTaskRepository.findByTaskId(taskId)
+                .flatMap { auditInspectionRepository.findById(it.inspectionId) }
             controllerUserId != null -> auditInspectionRepository.findByControllerUserId(controllerUserId)
             else -> auditInspectionRepository.findAll()
         }
@@ -464,9 +513,13 @@ class AuditService(
     private fun getInspectionWithDetails(inspectionId: UUID): Mono<AuditInspectionResponse> {
         return auditInspectionRepository.findById(inspectionId)
             .flatMap { inspection ->
-                auditInspectionDetailRepository.findByInspectionId(inspectionId)
+                val detailsMono = auditInspectionDetailRepository.findByInspectionId(inspectionId).collectList()
+                val taskIdsMono = auditInspectionTaskRepository.findByInspectionId(inspectionId)
+                    .map { entity -> entity.taskId }
                     .collectList()
-                    .map { details -> inspection.toResponse(details) }
+                detailsMono.zipWith(taskIdsMono) { details, taskIds ->
+                    inspection.toResponse(taskIds, details)
+                }
             }
     }
 
@@ -575,11 +628,11 @@ private fun AuditBrigadeMemberEntity.toResponse(): AuditBrigadeMemberResponse {
     )
 }
 
-private fun AuditInspectionEntity.toResponse(details: List<AuditInspectionDetailEntity>): AuditInspectionResponse {
+private fun AuditInspectionEntity.toResponse(taskIds: List<UUID>, details: List<AuditInspectionDetailEntity>): AuditInspectionResponse {
     return AuditInspectionResponse(
         id = inspectionId,
         brigadeId = brigadeId,
-        taskId = taskId,
+        taskIds = taskIds,
         controllerUserId = controllerUserId,
         pathId = pathId,
         pathName = pathName,

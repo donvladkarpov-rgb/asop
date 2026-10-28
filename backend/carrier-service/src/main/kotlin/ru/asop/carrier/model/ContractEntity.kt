@@ -12,6 +12,7 @@ data class ContractEntity(
     val contractorType: String? = null,
     val carrierId: UUID? = null,
     val cardsDistributorId: UUID? = null,
+    val auditServiceId: UUID? = null,
     val contractNumber: String,
     val startDate: LocalDate,
     val endDate: LocalDate? = null,

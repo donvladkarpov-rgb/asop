@@ -6,7 +6,7 @@ import java.util.UUID
 
 data class AuditInspectionCreateRequest(
     @field:NotNull
-    val taskId: UUID,
+    val taskIds: List<UUID>,
 
     @field:NotNull
     val controllerUserId: UUID,

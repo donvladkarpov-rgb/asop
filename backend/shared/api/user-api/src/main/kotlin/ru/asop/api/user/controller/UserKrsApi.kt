@@ -12,6 +12,7 @@ import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 import ru.asop.api.user.dto.request.UserKrsCreateRequest
 import ru.asop.api.user.dto.response.UserKrsResponse
+import java.util.UUID
 
 @RequestMapping("/api/v1/user-krs")
 interface UserKrsApi {
@@ -19,7 +20,9 @@ interface UserKrsApi {
     @GetMapping
     fun list(
         @RequestParam("userId", required = false) userId: String? = null,
-        @RequestParam("auditServiceId", required = false) auditServiceId: String? = null
+        @RequestParam("auditServiceId", required = false) auditServiceId: String? = null,
+        @RequestParam("regionId", required = false) regionId: UUID? = null,
+        @RequestParam("carrierId", required = false) carrierId: UUID? = null
     ): Flux<UserKrsResponse>
 
     @PostMapping

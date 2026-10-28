@@ -195,6 +195,7 @@ message ContractsRow {
   string updated_at = 12;
   string deleted_at = 13;
   int64 version = 14;
+  string audit_service_id = 15;
 }
 
 message CardsDistributorsRow {

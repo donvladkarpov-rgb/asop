@@ -24,8 +24,14 @@ class ContractController(
     private val template: R2dbcEntityTemplate
 ) : ContractApi {
 
-    override fun listContracts(carrierId: java.util.UUID?, cardsDistributorId: java.util.UUID?): Flux<ContractResponse> =
-        service.findAll(carrierId, cardsDistributorId)
+    override fun listContracts(
+        carrierId: java.util.UUID?,
+        cardsDistributorId: java.util.UUID?,
+        auditServiceId: java.util.UUID?,
+        contractorType: String?,
+        regionId: java.util.UUID?
+    ): Flux<ContractResponse> =
+        service.findAll(carrierId, cardsDistributorId, auditServiceId, contractorType, regionId)
 
     override fun getContract(id: UUID): Mono<ResponseEntity<ContractResponse>> =
         service.getById(id).map { ResponseEntity.ok(it) }
@@ -52,11 +58,13 @@ class ContractController(
         @RequestParam(required = false) includeDeleted: Boolean,
         @RequestParam(required = false) carrierId: UUID?,
         @RequestParam(required = false) cardsDistributorId: UUID?,
+        @RequestParam(required = false) auditServiceId: UUID?,
         @RequestParam(required = false, defaultValue = "10000") limit: Int
     ): Flux<ContractEntity> {
         val extra = mutableListOf<Criteria>()
         carrierId?.let { extra += Criteria.where("carrier_id").`is`(it) }
         cardsDistributorId?.let { extra += Criteria.where("cards_distributor_id").`is`(it) }
+        auditServiceId?.let { extra += Criteria.where("audit_service_id").`is`(it) }
         val query = if (extra.isEmpty()) {
             DeltaSupport.query(versionSince, includeDeleted, limit)
         } else {
