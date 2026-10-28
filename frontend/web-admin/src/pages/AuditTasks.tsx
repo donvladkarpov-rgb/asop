@@ -3,8 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as api from '../api/auditTasks';
 import * as inspectionApi from '../api/auditInspections';
 import { getCarriers } from '../api/carriers';
-import { getRoutes, getPaths, getAdminUsers } from '../api/routes';
-import { getServices } from '../api/reference';
+import { getRoutes, getPaths, getAdminUsers, getUserRoles } from '../api/routes';
+import { getServices, getRoles, getOrganizers } from '../api/reference';
 import type { Path } from '../api/routes';
 import type { AuditBrigade, AuditBrigadeMember, AuditInspection, AuditTask, Service } from '../types/reference';
 
@@ -58,6 +58,7 @@ function TasksTab() {
   const { data: services } = useQuery({ queryKey: ['services'], queryFn: () => getServices() });
   const { data: routes } = useQuery({ queryKey: ['routes'], queryFn: () => getRoutes() });
   const { data: paths } = useQuery({ queryKey: ['paths'], queryFn: () => getPaths() });
+  const { data: organizers } = useQuery({ queryKey: ['organizers'], queryFn: () => getOrganizers() });
   const [edit, setEdit] = useState<Partial<AuditTask> | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -102,6 +103,7 @@ function TasksTab() {
           initial={edit}
           error={formError}
           carriers={carriers || []}
+          organizers={organizers || []}
           services={services || []}
           routes={routes || []}
           paths={paths || []}
@@ -145,6 +147,7 @@ function TaskForm({
   onCancel,
   error,
   carriers,
+  organizers,
   services,
   routes,
   paths
@@ -154,6 +157,7 @@ function TaskForm({
   onCancel: () => void;
   error?: string | null;
   carriers: { id: string; carrierName: string }[];
+  organizers: { id: string; organizerName?: string; shortName?: string }[];
   services: Service[];
   routes: { id: string; routeNumber?: string }[];
   paths: Path[];
@@ -178,22 +182,30 @@ function TaskForm({
       {error && <div className="form-error" style={{ marginBottom: 12 }}>{error}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
         <label>№ задания <input value={form.taskNumber || ''} onChange={(e) => setForm({ ...form, taskNumber: e.target.value })} /></label>
-        <label>Статус
-          <select value={form.status || 'DRAFT'} onChange={(e) => setForm({ ...form, status: e.target.value as any })}>
-            <option value="DRAFT">DRAFT</option>
-            <option value="ASSIGNED">ASSIGNED</option>
-            <option value="OPEN">OPEN</option>
-            <option value="IN_PROGRESS">IN_PROGRESS</option>
-            <option value="CLOSED">CLOSED</option>
-            <option value="CANCELLED">CANCELLED</option>
+        <label>Тип инициатора
+          <select value={form.issuerType || 'CARRIER'} onChange={(e) => {
+            const issuerType = e.target.value as 'CARRIER' | 'ORGANIZER';
+            setForm({ ...form, issuerType, carrierId: undefined, organizerId: undefined });
+          }}>
+            <option value="CARRIER">Перевозчик</option>
+            <option value="ORGANIZER">Организатор</option>
           </select>
         </label>
-        <label>Перевозчик
-          <select value={form.carrierId || ''} onChange={(e) => setForm({ ...form, carrierId: e.target.value || undefined })}>
-            <option value="">—</option>
-            {carriers.map((c) => <option key={c.id} value={c.id}>{c.carrierName}</option>)}
-          </select>
-        </label>
+        {form.issuerType === 'ORGANIZER' ? (
+          <label>Организатор
+            <select value={form.organizerId || ''} onChange={(e) => setForm({ ...form, organizerId: e.target.value || undefined })}>
+              <option value="">—</option>
+              {organizers.map((o) => <option key={o.id} value={o.id}>{o.organizerName || o.shortName || o.id}</option>)}
+            </select>
+          </label>
+        ) : (
+          <label>Перевозчик
+            <select value={form.carrierId || ''} onChange={(e) => setForm({ ...form, carrierId: e.target.value || undefined })}>
+              <option value="">—</option>
+              {carriers.map((c) => <option key={c.id} value={c.id}>{c.carrierName}</option>)}
+            </select>
+          </label>
+        )}
         <label>Служба КРС
           <select value={form.assignedAuditServiceId || ''} onChange={(e) => setForm({ ...form, assignedAuditServiceId: e.target.value })}>
             <option value="">—</option>
@@ -241,6 +253,8 @@ function BrigadesTab() {
   const { data, isLoading, error } = useQuery({ queryKey: ['audit-brigades'], queryFn: () => api.getAuditBrigades() });
   const { data: tasks } = useQuery({ queryKey: ['audit-tasks'], queryFn: () => api.getAuditTasks() });
   const { data: users } = useQuery({ queryKey: ['admin-users'], queryFn: () => getAdminUsers() });
+  const { data: roles } = useQuery({ queryKey: ['roles'], queryFn: () => getRoles() });
+  const { data: userRoles } = useQuery({ queryKey: ['user-roles'], queryFn: () => getUserRoles() });
   const [edit, setEdit] = useState<Partial<AuditBrigade> & { members?: Partial<AuditBrigadeMember>[] } | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -279,6 +293,8 @@ function BrigadesTab() {
           error={formError}
           users={users || []}
           tasks={tasks || []}
+          roles={roles || []}
+          userRoles={userRoles || []}
           onSave={(d) => createMut.mutate(d)}
           onCancel={() => { setShowForm(false); setEdit(null); setFormError(null); }}
         />
@@ -322,7 +338,9 @@ function BrigadeForm({
   onCancel,
   error,
   users,
-  tasks
+  tasks,
+  roles,
+  userRoles
 }: {
   initial?: Partial<AuditBrigade> & { members?: Partial<AuditBrigadeMember>[] } | null;
   onSave: (d: Partial<AuditBrigade> & { members?: Partial<AuditBrigadeMember>[] }) => void;
@@ -330,9 +348,22 @@ function BrigadeForm({
   error?: string | null;
   users: { id: string; fullName?: string; initials?: string }[];
   tasks: AuditTask[];
+  roles: { id: string; roleName: string }[];
+  userRoles: { userId: string; roleId?: string | null }[];
 }) {
   const [form, setForm] = useState<BrigadeFormData>({ members: [], ...(initial || {}) });
   const [userId, setUserId] = useState('');
+  const [deviceSerial, setDeviceSerial] = useState('');
+
+  const hasRole = (userId: string, roleName: string) => {
+    const roleId = roles.find(r => r.roleName === roleName)?.id;
+    if (!roleId) return false;
+    return userRoles.some(ur => ur.userId === userId && ur.roleId === roleId);
+  };
+
+  const foremanUsers = users.filter(u => hasRole(u.id, 'KRS_FOREMAN'));
+  const controllerUsers = users.filter(u => hasRole(u.id, 'KRS_CONTROLLER'));
+
   return (
     <div className="form-card" style={{ marginBottom: 20 }}>
       {error && <div className="form-error" style={{ marginBottom: 12 }}>{error}</div>}
@@ -346,26 +377,38 @@ function BrigadeForm({
         <label>Бригадир
           <select value={form.foremanUserId || ''} onChange={(e) => setForm({ ...form, foremanUserId: e.target.value || undefined })}>
             <option value="">—</option>
-            {users.map((u) => <option key={u.id} value={u.id}>{u.fullName || u.initials || u.id}</option>)}
+            {foremanUsers.map((u) => <option key={u.id} value={u.id}>{u.fullName || u.initials || u.id}</option>)}
           </select>
         </label>
       </div>
       <div style={{ marginTop: 12 }}>
         <label>Контролёры</label>
-        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'center' }}>
           <select value={userId} onChange={(e) => setUserId(e.target.value)}>
             <option value="">—</option>
-            {users.map((u) => <option key={u.id} value={u.id}>{u.fullName || u.initials || u.id}</option>)}
+            {controllerUsers.map((u) => <option key={u.id} value={u.id}>{u.fullName || u.initials || u.id}</option>)}
           </select>
+          <input
+            placeholder="ANDROID_ID (опц.)"
+            value={deviceSerial}
+            onChange={(e) => setDeviceSerial(e.target.value)}
+            style={{ minWidth: 180 }}
+          />
           <button className="btn-secondary btn-sm" onClick={() => {
             if (!userId) return;
-            setForm({ ...form, members: [...form.members, { userId, role: 'CONTROLLER' } as Partial<AuditBrigadeMember>] });
+            setForm({ ...form, members: [...form.members, { userId, role: 'CONTROLLER', deviceSerial: deviceSerial || undefined } as Partial<AuditBrigadeMember>] });
             setUserId('');
+            setDeviceSerial('');
           }}>Добавить</button>
         </div>
         <ul>
           {form.members?.map((m, i) => (
-            <li key={i}>{users.find(u => u.id === m.userId)?.fullName || m.userId} ({m.role}) <button className="btn-danger btn-sm" onClick={() => setForm({ ...form, members: form.members?.filter((_, idx) => idx !== i) })}>✕</button></li>
+            <li key={i}>
+              {users.find(u => u.id === m.userId)?.fullName || m.userId}
+              {' '}({m.role})
+              {m.deviceSerial ? <span style={{ color: '#6b7280', marginLeft: 8 }}>SN: {m.deviceSerial}</span> : null}
+              <button className="btn-danger btn-sm" style={{ marginLeft: 8 }} onClick={() => setForm({ ...form, members: form.members?.filter((_, idx) => idx !== i) })}>✕</button>
+            </li>
           ))}
         </ul>
       </div>

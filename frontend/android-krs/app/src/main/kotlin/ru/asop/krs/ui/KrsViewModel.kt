@@ -130,6 +130,7 @@ class KrsViewModel(context: android.content.Context) : ViewModel() {
 
                 val signature = signAuth(identity, task.id.toString())
                 val payloadJson = btClient.connectAndReceive(
+                    context = activity,
                     deviceNamePrefix = info.deviceNamePrefix,
                     tokenB64 = info.tokenB64,
                     taskId = task.id.toString(),
@@ -222,6 +223,10 @@ class KrsViewModel(context: android.content.Context) : ViewModel() {
             val result = repository.loadTasks()
             result.onSuccess { tasks = it }
         }
+    }
+
+    fun showMessage(text: String) {
+        message = text
     }
 
     private fun signAuth(identity: ControllerIdentity, taskId: String): String {

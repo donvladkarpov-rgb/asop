@@ -13,6 +13,8 @@ import java.util.UUID
 @Repository
 interface AuditTaskRepository : ReactiveCrudRepository<AuditTaskEntity, UUID> {
 
+    fun findByDeletedAtIsNull(): Flux<AuditTaskEntity>
+
     fun findByAssignedAuditServiceIdAndDeletedAtIsNull(
         assignedAuditServiceId: UUID,
         pageable: Pageable? = null

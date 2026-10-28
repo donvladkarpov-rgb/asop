@@ -1,5 +1,6 @@
 package ru.asop.audit.model
 
+import org.springframework.data.relational.core.mapping.Column
 import java.time.Instant
 import java.util.UUID
 
@@ -15,6 +16,7 @@ data class AuditTaskDeltaDto(
     val carrierId: UUID?,
     val assignedAuditServiceId: UUID,
     val routeId: UUID?,
+    @Column("path_ids")
     val pathIds: String?, // JSON-массив UUID
     val taskStartDate: Instant,
     val taskEndDate: Instant?,

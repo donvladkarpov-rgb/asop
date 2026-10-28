@@ -13,6 +13,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ru.asop.krs.R
+import ru.asop.krs.MainActivity
 import ru.asop.krs.data.AuditTask
 import ru.asop.krs.ui.KrsViewModel
 import ru.asop.krs.ui.theme.OmegaColors
@@ -111,7 +112,16 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Button(
-                    onClick = { viewModel.startHandover(activity) },
+                    onClick = {
+                        if (activity is MainActivity) {
+                            activity.requestBluetoothPermission { granted ->
+                                if (granted) viewModel.startHandover(activity)
+                                else viewModel.showMessage("Нет разрешения на Bluetooth")
+                            }
+                        } else {
+                            viewModel.startHandover(activity)
+                        }
+                    },
                     enabled = identity != null && selectedTask != null,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = OmegaColors.Primary)

@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import at.favre.lib.crypto.HKDF
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -159,7 +159,9 @@ class KrsBluetoothServer {
     }
 
     private fun deriveKey(token: ByteArray): ByteArray {
-        return MessageDigest.getInstance("SHA-256").digest(token)
+        val hkdf = HKDF.fromHmacSha256()
+        val prk = hkdf.extract(null as ByteArray?, token)
+        return hkdf.expand(prk, "asop-krs-handover".toByteArray(Charsets.UTF_8), 32)
     }
 
     private fun encrypt(plaintext: ByteArray, key: ByteArray): Pair<ByteArray, ByteArray> {

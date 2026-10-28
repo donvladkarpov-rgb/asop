@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import ru.asop.terminal.db.dao.ReferenceRowDao
 import ru.asop.terminal.nfc.TonePlayer
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -28,6 +29,23 @@ class KrsHandoverManager(
 
     // TODO(prod): заменить на ключ/подпись российской карты Микрон
     private val devHmacKey = "krs-dev-sign-key".toByteArray()
+
+    companion object {
+        private const val TOKEN_TTL_MS = 120_000L
+        private val issuedTokens = ConcurrentHashMap<String, Long>()
+
+        fun registerToken(token: ByteArray): Boolean {
+            cleanup()
+            val key = token.joinToString("") { "%02X".format(it) }
+            val now = System.currentTimeMillis()
+            return issuedTokens.putIfAbsent(key, now) == null
+        }
+
+        private fun cleanup() {
+            val now = System.currentTimeMillis()
+            issuedTokens.entries.removeIf { now - it.value > TOKEN_TTL_MS }
+        }
+    }
 
     init {
         btServer.state.onEach { btState ->
@@ -57,22 +75,35 @@ class KrsHandoverManager(
     }
 
     fun start() {
+        // Guard: handover возможен только при открытом рейсе
+        val currentPayload = runCatching {
+            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                payloadBuilder.buildPayload()
+            }
+        }.getOrNull()
+
+        if (currentPayload == null) {
+            Log.w("KrsHandoverManager", "Handover rejected: no open trip")
+            KrsHandoverBus.state.value =
+                KrsHandoverBus.HandoverState.Error("Рейс не открыт. Передайте данные после открытия рейса.")
+            TonePlayer.errorBeep()
+            return
+        }
+
         KrsHandoverBus.state.value = KrsHandoverBus.HandoverState.WaitingNfc
         val token = ByteArray(32).apply { java.security.SecureRandom().nextBytes(this) }
 
-        KrsDataHostApduService.prepare(token) {
-            runCatching {
-                var payload: KrsTripPayload? = null
-                kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-                    payload = payloadBuilder.buildPayload()
-                }
-                payload
-            }.getOrNull()
+        if (!registerToken(token)) {
+            Log.w("KrsHandoverManager", "Token replay detected")
+            KrsHandoverBus.state.value = KrsHandoverBus.HandoverState.Error("Ошибка безопасности: повторное использование токена")
+            TonePlayer.errorBeep()
+            return
         }
 
+        KrsDataHostApduService.prepare(token) { currentPayload }
+
         scope.launch {
-            val payloadJson = payloadBuilder.buildPayload()?.let { buildPayloadJson(it) }
-                ?: return@launch
+            val payloadJson = buildPayloadJson(currentPayload)
 
             btServer.start(
                 token = token,

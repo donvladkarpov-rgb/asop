@@ -57,3 +57,4 @@ include(
 // (RootProjectAccessor.getAsopNfcLib() defined twice).
 includeBuild("frontend/android-terminal")
 includeBuild("frontend/android-nfc")
+includeBuild("frontend/android-krs") { name = "android-krs" }

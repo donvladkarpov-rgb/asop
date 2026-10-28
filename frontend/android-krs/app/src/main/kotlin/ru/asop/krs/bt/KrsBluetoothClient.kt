@@ -1,22 +1,33 @@
 package ru.asop.krs.bt
 
+import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
+import at.favre.lib.crypto.HKDF
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlin.coroutines.resume
 
 /**
  * Bluetooth RFCOMM client KRS-приложения.
  * Подключается к терминалу по device name prefix, отправляет auth, получает зашифрованный payload.
+ * Промпт 020.1 fix: реальный discovery через BroadcastReceiver ACTION_FOUND + runtime permissions.
  */
 class KrsBluetoothClient {
 
@@ -32,6 +43,7 @@ class KrsBluetoothClient {
     private var socket: BluetoothSocket? = null
 
     suspend fun connectAndReceive(
+        context: Context,
         deviceNamePrefix: String,
         tokenB64: String,
         taskId: String,
@@ -44,7 +56,7 @@ class KrsBluetoothClient {
             val adapter = BluetoothAdapter.getDefaultAdapter()
                 ?: throw IllegalStateException("Bluetooth not available")
 
-            val device = findDevice(adapter, deviceNamePrefix)
+            val device = findDevice(context, adapter, deviceNamePrefix)
                 ?: throw IllegalStateException("Terminal not found by prefix $deviceNamePrefix")
 
             Log.d(TAG, "Connecting to ${device.name} (${device.address})")
@@ -91,30 +103,67 @@ class KrsBluetoothClient {
         }
     }
 
-    private suspend fun findDevice(adapter: BluetoothAdapter, prefix: String): BluetoothDevice? {
-        // Сначала ищем в bonded devices
+    private suspend fun findDevice(context: Context, adapter: BluetoothAdapter, prefix: String): BluetoothDevice? {
+        // Сначала ищем в уже спаренных устройствах
         adapter.bondedDevices?.find { it.name?.startsWith(prefix) == true }?.let { return it }
 
-        // Если не нашли — запускаем discovery
+        // Проверяем runtime permissions
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN)
+                    != PackageManager.PERMISSION_GRANTED
+                ) {
+                    throw SecurityException("BLUETOOTH_SCAN permission not granted")
+                }
+            }
+            else -> {
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+                    != PackageManager.PERMISSION_GRANTED
+                ) {
+                    throw SecurityException("ACCESS_FINE_LOCATION permission required for Bluetooth discovery")
+                }
+            }
+        }
+
         if (adapter.isDiscovering) adapter.cancelDiscovery()
         adapter.startDiscovery()
 
-        val start = System.currentTimeMillis()
-        while (System.currentTimeMillis() - start < DISCOVERY_TIMEOUT_MS) {
-            val found = adapter.bondedDevices?.find { it.name?.startsWith(prefix) == true }
-            if (found != null) {
-                adapter.cancelDiscovery()
-                return found
+        return withTimeoutOrNull(DISCOVERY_TIMEOUT_MS) {
+            suspendCancellableCoroutine { continuation ->
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(ctx: Context, intent: Intent) {
+                        if (BluetoothDevice.ACTION_FOUND != intent.action) return
+                        val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                        }
+                        if (device?.name?.startsWith(prefix) == true) {
+                            Log.d(TAG, "Found terminal during discovery: ${device.name}")
+                            adapter.cancelDiscovery()
+                            ctx.unregisterReceiver(this)
+                            continuation.resume(device)
+                        }
+                    }
+                }
+
+                context.registerReceiver(receiver, IntentFilter(BluetoothDevice.ACTION_FOUND))
+
+                continuation.invokeOnCancellation {
+                    try {
+                        adapter.cancelDiscovery()
+                        context.unregisterReceiver(receiver)
+                    } catch (_: Exception) { }
+                }
             }
-            // scan through discovered devices is not directly accessible; bonded check is a proxy
-            delay(500)
         }
-        adapter.cancelDiscovery()
-        return null
     }
 
     private fun deriveKey(token: ByteArray): ByteArray {
-        return MessageDigest.getInstance("SHA-256").digest(token)
+        val hkdf = HKDF.fromHmacSha256()
+        val prk = hkdf.extract(null as ByteArray?, token)
+        return hkdf.expand(prk, "asop-krs-handover".toByteArray(Charsets.UTF_8), 32)
     }
 
     private fun encrypt(plaintext: ByteArray, key: ByteArray): Pair<ByteArray, ByteArray> {

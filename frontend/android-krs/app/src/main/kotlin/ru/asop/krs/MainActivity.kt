@@ -1,27 +1,53 @@
 package ru.asop.krs
 
+import android.Manifest
 import android.nfc.NfcAdapter
 import android.nfc.Tag
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import ru.asop.krs.ui.KrsNavHost
 import ru.asop.krs.ui.theme.AsopKrsTheme
 
 class MainActivity : ComponentActivity() {
 
     private var nfcAdapter: NfcAdapter? = null
+    private lateinit var btPermissionLauncher: ActivityResultLauncher<Array<String>>
+    private var btPermissionCallback: ((Boolean) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
+
+        btPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { results ->
+            val granted = results.values.all { it }
+            btPermissionCallback?.invoke(granted)
+            btPermissionCallback = null
+        }
+
         setContent {
             AsopKrsTheme {
                 KrsNavHost(activity = this)
             }
         }
+    }
+
+    fun requestBluetoothPermission(onResult: (Boolean) -> Unit) {
+        val permissions = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+                arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+            else ->
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        btPermissionCallback = onResult
+        btPermissionLauncher.launch(permissions)
     }
 
     fun enableNfcReaderMode(callback: (Tag) -> Unit) {

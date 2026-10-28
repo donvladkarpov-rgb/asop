@@ -64,7 +64,7 @@ class AuditService(
             routeId = request.routeId,
             taskStartDate = request.taskStartDate ?: now,
             taskEndDate = request.taskEndDate,
-            status = request.status ?: AuditTaskStatus.DRAFT.name,
+            status = AuditTaskStatus.DRAFT.name,
             description = request.description,
             createdAt = now,
             updatedAt = now
@@ -113,8 +113,7 @@ class AuditService(
             }
             carrierId != null -> auditTaskRepository.findByCarrierIdAndDeletedAtIsNull(carrierId)
             regionId != null -> findByRegionId(regionId)
-            else -> auditTaskRepository.findAll()
-                .filter { it.deletedAt == null }
+            else -> auditTaskRepository.findByDeletedAtIsNull()
         }
             .flatMap { task ->
                 getTaskWithPaths(task.taskId)
@@ -156,44 +155,54 @@ class AuditService(
     fun updateTask(id: UUID, request: AuditTaskUpdateRequest): Mono<AuditTaskResponse> {
         return auditTaskRepository.findById(id)
             .flatMap { existing ->
-                val updated = existing.copy(
-                    taskNumber = request.taskNumber ?: existing.taskNumber,
-                    assignedAuditServiceId = request.assignedAuditServiceId ?: existing.assignedAuditServiceId,
-                    issuerType = request.issuerType ?: existing.issuerType,
-                    organizerId = request.organizerId ?: existing.organizerId,
-                    carrierId = request.carrierId ?: existing.carrierId,
-                    routeId = request.routeId ?: existing.routeId,
-                    taskStartDate = request.taskStartDate ?: existing.taskStartDate,
-                    taskEndDate = request.taskEndDate ?: existing.taskEndDate,
-                    status = request.status ?: existing.status,
-                    description = request.description ?: existing.description,
-                    updatedAt = Instant.now()
-                )
-
-                val updatedPathIds = request.pathIds
-                val pathsMono = if (updatedPathIds != null) {
-                    auditTaskPathRepository.deleteByTaskId(id)
-                        .thenMany(
-                            auditTaskPathRepository.saveAll(
-                                updatedPathIds.map { pathId ->
-                                    AuditTaskPathEntity(
-                                        taskPathId = UuidUtils.newId(),
-                                        taskId = id,
-                                        pathId = pathId
-                                    )
-                                }
-                            ).collectList()
-                        )
-                        .then()
+                // Статус меняем только через валидатор жизненного цикла
+                val requestedStatus = request.status
+                val statusMono = if (requestedStatus != null && requestedStatus != existing.status) {
+                    setTaskStatus(id, AuditTaskStatus.valueOf(requestedStatus)).then(Mono.just(Unit))
                 } else {
-                    Mono.empty()
+                    Mono.just(Unit)
                 }
 
-                transactionalOperator.transactional(
-                    auditTaskRepository.save(updated)
-                        .then(pathsMono)
-                        .then(getTaskWithPaths(id))
-                )
+                statusMono.then(auditTaskRepository.findById(id))
+                    .flatMap { current ->
+                        val updated = current.copy(
+                            taskNumber = request.taskNumber ?: current.taskNumber,
+                            assignedAuditServiceId = request.assignedAuditServiceId ?: current.assignedAuditServiceId,
+                            issuerType = request.issuerType ?: current.issuerType,
+                            organizerId = request.organizerId ?: current.organizerId,
+                            carrierId = request.carrierId ?: current.carrierId,
+                            routeId = request.routeId ?: current.routeId,
+                            taskStartDate = request.taskStartDate ?: current.taskStartDate,
+                            taskEndDate = request.taskEndDate ?: current.taskEndDate,
+                            description = request.description ?: current.description,
+                            updatedAt = Instant.now()
+                        )
+
+                        val updatedPathIds = request.pathIds
+                        val pathsMono = if (updatedPathIds != null) {
+                            auditTaskPathRepository.deleteByTaskId(id)
+                                .thenMany(
+                                    auditTaskPathRepository.saveAll(
+                                        updatedPathIds.map { pathId ->
+                                            AuditTaskPathEntity(
+                                                taskPathId = UuidUtils.newId(),
+                                                taskId = id,
+                                                pathId = pathId
+                                            )
+                                        }
+                                    ).collectList()
+                                )
+                                .then()
+                        } else {
+                            Mono.empty()
+                        }
+
+                        transactionalOperator.transactional(
+                            auditTaskRepository.save(updated)
+                                .then(pathsMono)
+                                .then(getTaskWithPaths(id))
+                        )
+                    }
             }
     }
 
@@ -354,8 +363,39 @@ class AuditService(
     // ---------- Inspections ----------
 
     fun createInspection(request: AuditInspectionCreateRequest): Mono<AuditInspectionResponse> {
-        return auditBrigadeRepository.findByTaskIdAndDeletedAtIsNull(request.taskId)
-            .switchIfEmpty(Mono.error(IllegalStateException("Brigade not found for task ${request.taskId}")))
+        return auditTaskRepository.findById(request.taskId)
+            .switchIfEmpty(Mono.error(IllegalStateException("Task not found: ${request.taskId}")))
+            .flatMap { task ->
+                val taskStatus = try {
+                    AuditTaskStatus.valueOf(task.status)
+                } catch (e: IllegalArgumentException) {
+                    return@flatMap Mono.error<AuditTaskEntity>(IllegalStateException("Unknown task status: ${task.status}"))
+                }
+                if (taskStatus !in listOf(AuditTaskStatus.OPEN, AuditTaskStatus.IN_PROGRESS)) {
+                    return@flatMap Mono.error<AuditTaskEntity>(
+                        IllegalStateException("Task must be OPEN or IN_PROGRESS to create inspection")
+                    )
+                }
+                Mono.just(task)
+            }
+            .flatMap {
+                auditBrigadeRepository.findByTaskIdAndDeletedAtIsNull(request.taskId)
+                    .switchIfEmpty(Mono.error(IllegalStateException("Brigade not found for task ${request.taskId}")))
+            }
+            .flatMap { brigade ->
+                auditBrigadeMemberRepository.findByBrigadeIdAndUserIdAndDeletedAtIsNull(
+                    brigade.brigadeId,
+                    request.controllerUserId
+                )
+                    .switchIfEmpty(
+                        Mono.error(
+                            IllegalStateException(
+                                "Controller ${request.controllerUserId} is not a member of brigade ${brigade.brigadeId}"
+                            )
+                        )
+                    )
+                    .map { brigade }
+            }
             .flatMap { brigade ->
                 val now = Instant.now()
                 val totalAmount = request.details

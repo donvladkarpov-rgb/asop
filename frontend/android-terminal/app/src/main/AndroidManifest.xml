@@ -78,8 +78,7 @@
         <service
             android:name=".krs.KrsDataHostApduService"
             android:exported="true"
-            android:permission="android.permission.NFC"
-            android:foregroundServiceType="dataSync">
+            android:permission="android.permission.NFC">
             <intent-filter>
                 <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
             </intent-filter>

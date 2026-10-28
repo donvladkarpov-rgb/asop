@@ -1,6 +1,6 @@
 # КРС-приложение и handover терминал ↔ KRS
 
-> Промпт 020 / 020.1. Последнее обновление: 2026-10-27.
+> Промпт 020 / 020.1. Последнее обновление: 2026-10-28.
 
 ## Общая схема
 
@@ -31,7 +31,8 @@ Android KRS (controller)  ←── NFC APDU ──►  Android Terminal (Feitia
 ### 1. Терминал открывает handover
 
 Drawer → «Передать данные КРС»:
-- `KrsHandoverManager.start()` генерирует 32-байтный `token`.
+- `KrsHandoverManager.start()` проверяет, что на терминале открыт рейс (`currentTrip != null`). Без открытого рейса handover не стартует.
+- Генерируется 32-байтный `token`; токен регистрируется в replay-store (TTL 2 мин).
 - `KrsDataHostApduService` переводится в `Ready(token)`.
 - `KrsBluetoothServer.start()` начинает слушать RFCOMM на UUID `A0B0C0D0-0000-1000-8000-00805F9B34FB` с таймаутом 30 с.
 
@@ -44,7 +45,8 @@ Drawer → «Передать данные КРС»:
 ### 3. KRS-app подключается по Bluetooth
 
 `KrsBluetoothClient.connectAndReceive()`:
-- Ищет терминал по `deviceNamePrefix` (`ASOP-TERM-*`) в bonded devices / discovery.
+- Ищет терминал по `deviceNamePrefix` (`ASOP-TERM-*`) сначала в bonded devices, затем запускает `BluetoothAdapter.startDiscovery()` и ждёт `ACTION_FOUND` до 10 с.
+- На Android 12+ запрашивает runtime-разрешения `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT`; на Android 6–11 — `ACCESS_FINE_LOCATION`.
 - Подключается по RFCOMM UUID `A0B0C0D0-0000-1000-8000-00805F9B34FB`.
 - Отправляет зашифрованный auth-JSON: `taskId`, `controllerUserId`, `controllerCardId`, `controllerRole`, `signature`, `timestamp`.
 
@@ -65,7 +67,9 @@ Drawer → «Передать данные КРС»:
 ### 5. Передача payload
 
 - `KrsPayloadBuilder.buildPayload()` формирует JSON: `trip`, `shift`, `payments`, `blacklistsSnapshot`, `benefitsSnapshot`, `asopKeyMaterial`.
-- Payload шифруется AES-GCM ключом `SHA-256(token)`.
+- Сессионный ключ выводится HKDF-SHA256 из `token` (info = `asop-krs-handover`).
+- Payload шифруется AES-GCM полученным ключом.
+- Терминал защищён от replay токена: каждый 32-байтный `token` регистрируется с TTL 2 мин, повторное использование отклоняется.
 - KRS-app получает и сохраняет в Room `trip_snapshots`.
 
 ## Offline-проверка пассажира
@@ -109,20 +113,34 @@ Drawer → «Передать данные КРС»:
   - `/api/v1/sync/audit/**` — mTLS (терминал).
   - `/api/v1/public/audit/**` — API-key (KRS-app).
 
-### Жизненный цикл
+### Жизненный цикл и валидация
 
 Задание: `DRAFT → ASSIGNED → OPEN → IN_PROGRESS → CLOSED`. `CANCELLED` — из любого активного.
+- `createTask()` всегда создаёт задание в `DRAFT`; переданный в запросе статус игнорируется.
+- `updateTask()` меняет статус только через `setTaskStatus()`, поэтому обход жизненного цикла через PUT `/tasks/{id}` невозможен.
 
 Бригада: `FORMING → ACTIVE → COMPLETED`. `CANCELLED` — из любого активного.
 
 `closeTask` автоматически закрывает активную бригаду.
 
+`createInspection()` проверяет:
+- задание находится в статусе `OPEN` или `IN_PROGRESS`;
+- `controllerUserId` является действующим членом бригады задания.
+
 ## Web-admin
 
 Страница `/audit-tasks`:
 - Вкладки «Задания», «Бригады», «Акты проверок».
-- Форма задания: dropdown `carrierId`, `assignedAuditServiceId`, `routeId`, мультиселект `pathIds`.
-- Форма бригады: dropdown `taskId`, `foremanUserId`, добавление контролёров.
+- Форма задания:
+  - выбор `issuerType` = `CARRIER`/`ORGANIZER`;
+  - при `CARRIER` — dropdown `carrierId`, при `ORGANIZER` — dropdown `organizerId`;
+  - dropdown `assignedAuditServiceId`, `routeId`, мультиселект `pathIds`;
+  - поле «Статус» убрано из формы, переходы выполняются через кнопки Открыть/Закрыть.
+- Форма бригады:
+  - dropdown `taskId`;
+  - бригадир фильтруется по роли `KRS_FOREMAN`;
+  - контролёры фильтруются по роли `KRS_CONTROLLER`;
+  - при добавлении контролёра можно указать `deviceSerial` (ANDROID_ID).
 - Детализация актов проверок.
 
 ## Сборка
@@ -134,8 +152,8 @@ Drawer → «Передать данные КРС»:
 # Android-terminal
 ./gradlew :android-terminal:app:clean :android-terminal:app:assembleDebug
 
-# Android-krs
-cd frontend/android-krs && ./gradlew :app:assembleDebug
+# Android-krs (сборка из корня репозитория, т.к. android-krs включён в root settings.gradle.kts)
+./gradlew :android-krs:app:assembleDebug
 
 # Web-admin
 cd frontend/web-admin && npm run build
@@ -145,9 +163,23 @@ cd frontend/web-admin && npm run build
 
 См. `doc/smoke-tests.md` → раздел «Scenario: KRS Handover (prompt 020.1)».
 
+## Исправления и улучшения (prompt 020.1 follow-up)
+
+1. **Backend `AuditService.listTasks()`** — убран in-memory fallback, используется `findByDeletedAtIsNull()`.
+2. **Жизненный цикл заданий** — `createTask()` всегда `DRAFT`; `updateTask()` меняет статус только через `setTaskStatus()`.
+3. **Android-krs в root settings** — `frontend/android-krs` включён в корневой `settings.gradle.kts`, сборка работает из корня: `./gradlew :android-krs:app:assembleDebug`.
+4. **Bluetooth discovery** — реальный `BroadcastReceiver` на `ACTION_FOUND`, runtime-разрешения, fallback на bonded devices.
+5. **`AuditTaskDeltaDto.pathIds`** — добавлен `@Column("path_ids")` для корректного маппинга.
+6. **HCE-сервис** — убран лишний `foregroundServiceType="dataSync"`.
+7. **Криптография handover** — HKDF-SHA256 вместо прямого SHA-256 токена; replay-защита токена (TTL 2 мин).
+8. **Web-admin формы** — фильтрация бригадиров/контролёров по ролям, `deviceSerial`, поддержка `issuerType`.
+9. **Валидация `createInspection()`** — проверка статуса задания и членства контролёра в бригаде.
+10. **Guard handover** — передача данных возможна только при открытом рейсе.
+
 ## Ограничения и TODO
 
 - Подпись контролёра — HMAC-SHA256 dev-ключ; в production заменить на подпись российской карты Микрон.
+- Подпись payload терминалом — не реализована; в production payload следует подписывать/верифицировать отдельно (см. TODO в `KrsHandoverManager`).
 - Вход по карте использует dev/zero ASOP-ключ.
 - KRS-app авторизуется API-key, не JWT/mTLS.
 - Не реализованы отчёты по проверкам КРС.
