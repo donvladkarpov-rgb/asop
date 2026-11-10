@@ -115,7 +115,7 @@ services:
       - asop-net
 
   keycloak:
-    mem_limit: 512m
+    mem_limit: 2048m
     image: quay.io/keycloak/keycloak:25.0.4
     command:
       - "start-dev"

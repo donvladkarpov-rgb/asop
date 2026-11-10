@@ -10,6 +10,7 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import ru.asop.krs.BuildConfig
 import java.security.cert.X509Certificate
+import java.util.UUID
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
@@ -36,7 +37,10 @@ object NetworkProvider {
             }
             .build()
 
-        val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
+        val moshi = Moshi.Builder()
+            .add(KotlinJsonAdapterFactory())
+            .add(UUID::class.java, UuidJsonAdapter())
+            .build()
 
         return Retrofit.Builder()
             .baseUrl(BuildConfig.GATEWAY_BASE_URL)

@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getUserKrs, createUserKrs, deleteUserKrs, getAdminUsers, getAuditServices } from '../../api/routes';
+import { getUserKrs, createUserKrs, deleteUserKrs, getAdminUsers, getAuditServices, getUserRoles, createUserRole } from '../../api/routes';
+import { getRoles } from '../../api/reference';
 import { useGlobalFilter } from '../../contexts/GlobalFilterContext';
+
+const KRS_FOREMAN = 'KRS_FOREMAN';
+const KRS_CONTROLLER = 'KRS_CONTROLLER';
 
 export function KrsUsersPage() {
   const qc = useQueryClient();
@@ -18,13 +22,41 @@ export function KrsUsersPage() {
     queryKey: ['audit-services', globalRegionId, globalCarrierId],
     queryFn: () => getAuditServices({ regionId: globalRegionId || undefined, carrierId: globalCarrierId || undefined })
   });
+  const { data: roles } = useQuery({ queryKey: ['roles'], queryFn: () => getRoles() });
+  const { data: userRoles } = useQuery({ queryKey: ['user-roles'], queryFn: () => getUserRoles() });
   const [formError, setFormError] = useState<string | null>(null);
   const [userId, setUserId] = useState('');
   const [krsId, setKrsId] = useState('');
+  const [isForeman, setIsForeman] = useState(false);
+  const [isController, setIsController] = useState(false);
+
+  const roleId = (name: string) => roles?.find((r) => r.roleName === name)?.id;
+  const hasRole = (uId: string, name: string) => {
+    const rid = roleId(name);
+    return rid ? userRoles?.some((ur) => ur.userId === uId && ur.roleId === rid) : false;
+  };
 
   const createMut = useMutation({
-    mutationFn: (d: { userId: string; auditServiceId: string }) => createUserKrs(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['user-krs'] }); setUserId(''); setKrsId(''); setFormError(null); },
+    mutationFn: async (d: { userId: string; auditServiceId: string }) => {
+      await createUserKrs(d);
+      const foremanRoleId = roleId(KRS_FOREMAN);
+      const controllerRoleId = roleId(KRS_CONTROLLER);
+      if (isForeman && foremanRoleId) {
+        try { await createUserRole({ userId: d.userId, roleId: foremanRoleId }); } catch (e) { /* ignore conflict */ }
+      }
+      if (isController && controllerRoleId) {
+        try { await createUserRole({ userId: d.userId, roleId: controllerRoleId }); } catch (e) { /* ignore conflict */ }
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['user-krs'] });
+      qc.invalidateQueries({ queryKey: ['user-roles'] });
+      setUserId('');
+      setKrsId('');
+      setIsForeman(false);
+      setIsController(false);
+      setFormError(null);
+    },
     onError: (e) => setFormError(JSON.stringify((e as { response?: { data?: unknown } })?.response?.data ?? (e as Error).message)),
   });
   const deleteMut = useMutation({
@@ -66,6 +98,16 @@ export function KrsUsersPage() {
             </select>
           </label>
         </div>
+        <div style={{ display: 'flex', gap: 16, marginTop: 12, alignItems: 'center' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <input type="checkbox" checked={isForeman} onChange={(e) => setIsForeman(e.target.checked)} />
+            КРС-бригадир
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <input type="checkbox" checked={isController} onChange={(e) => setIsController(e.target.checked)} />
+            КРС-контролёр
+          </label>
+        </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
           <button className="btn-primary" onClick={() => createMut.mutate({ userId, auditServiceId: krsId })} disabled={!userId || !krsId}>Назначить</button>
         </div>
@@ -77,6 +119,7 @@ export function KrsUsersPage() {
           <tr>
             <th>Пользователь</th>
             <th>КРС</th>
+            <th>Роли</th>
             <th />
           </tr>
         </thead>
@@ -85,6 +128,12 @@ export function KrsUsersPage() {
             <tr key={`${r.userId}-${r.auditServiceId}`}>
               <td>{userName(r.userId)}</td>
               <td>{r.serviceName || krsName(r.auditServiceId)}</td>
+              <td>
+                {[
+                  hasRole(r.userId, KRS_FOREMAN) ? 'Бригадир' : null,
+                  hasRole(r.userId, KRS_CONTROLLER) ? 'Контролёр' : null
+                ].filter(Boolean).join(', ') || '—'}
+              </td>
               <td>
                 <button className="btn-danger btn-sm" onClick={() => { if (confirm('Удалить?')) deleteMut.mutate({ userId: r.userId, auditServiceId: r.auditServiceId }); }}>✕</button>
               </td>

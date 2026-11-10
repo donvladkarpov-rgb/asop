@@ -31,7 +31,7 @@ interface AuditApi {
         principal: Mono<Principal>
     ): Mono<ResponseEntity<AuditTaskResponse>>
 
-    @GetMapping("/tasks/{id}")
+    @GetMapping("/tasks/{id:^[0-9a-fA-F-]{36}$}")
     fun getTask(
         @PathVariable id: UUID
     ): Mono<ResponseEntity<AuditTaskResponse>>
@@ -44,19 +44,22 @@ interface AuditApi {
         @RequestParam(required = false) carrierId: UUID?
     ): Flux<AuditTaskResponse>
 
-    @PutMapping("/tasks/{id}")
+    @PutMapping("/tasks/{id:^[0-9a-fA-F-]{36}$}")
     fun updateTask(
         @PathVariable id: UUID,
         @Valid @RequestBody request: AuditTaskUpdateRequest
     ): Mono<ResponseEntity<AuditTaskResponse>>
 
-    @PutMapping("/tasks/{id}/open")
+    @PutMapping("/tasks/{id:^[0-9a-fA-F-]{36}$}/assign")
+    fun assignTask(@PathVariable id: UUID): Mono<ResponseEntity<AuditTaskResponse>>
+
+    @PutMapping("/tasks/{id:^[0-9a-fA-F-]{36}$}/open")
     fun openTask(@PathVariable id: UUID): Mono<ResponseEntity<AuditTaskResponse>>
 
-    @PutMapping("/tasks/{id}/close")
+    @PutMapping("/tasks/{id:^[0-9a-fA-F-]{36}$}/close")
     fun closeTask(@PathVariable id: UUID): Mono<ResponseEntity<AuditTaskResponse>>
 
-    @DeleteMapping("/tasks/{id}")
+    @DeleteMapping("/tasks/{id:^[0-9a-fA-F-]{36}$}")
     fun deleteTask(@PathVariable id: UUID): Mono<ResponseEntity<Void>>
 
     @PostMapping("/brigades")
@@ -69,16 +72,16 @@ interface AuditApi {
         @RequestParam(required = false) taskId: UUID?
     ): Flux<AuditBrigadeResponse>
 
-    @GetMapping("/brigades/{id}")
+    @GetMapping("/brigades/{id:^[0-9a-fA-F-]{36}$}")
     fun getBrigade(@PathVariable id: UUID): Mono<ResponseEntity<AuditBrigadeResponse>>
 
-    @GetMapping("/tasks/{taskId}/brigade")
+    @GetMapping("/tasks/{taskId:^[0-9a-fA-F-]{36}$}/brigade")
     fun getBrigadeByTask(@PathVariable taskId: UUID): Mono<ResponseEntity<AuditBrigadeResponse>>
 
-    @PutMapping("/brigades/{id}/activate")
+    @PutMapping("/brigades/{id:^[0-9a-fA-F-]{36}$}/activate")
     fun activateBrigade(@PathVariable id: UUID): Mono<ResponseEntity<AuditBrigadeResponse>>
 
-    @PutMapping("/brigades/{id}/close")
+    @PutMapping("/brigades/{id:^[0-9a-fA-F-]{36}$}/close")
     fun closeBrigade(@PathVariable id: UUID): Mono<ResponseEntity<AuditBrigadeResponse>>
 
     @PostMapping("/inspections")
@@ -86,7 +89,7 @@ interface AuditApi {
         @Valid @RequestBody request: AuditInspectionCreateRequest
     ): Mono<ResponseEntity<AuditInspectionResponse>>
 
-    @GetMapping("/inspections/{id}")
+    @GetMapping("/inspections/{id:^[0-9a-fA-F-]{36}$}")
     fun getInspection(@PathVariable id: UUID): Mono<ResponseEntity<AuditInspectionResponse>>
 
     @GetMapping("/inspections")

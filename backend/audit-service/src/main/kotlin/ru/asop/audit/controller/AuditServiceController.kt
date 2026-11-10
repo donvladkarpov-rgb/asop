@@ -98,6 +98,7 @@ class AuditServiceController(
 
     @PostMapping("/api/v1/audit-services")
     fun create(@RequestBody request: AuditServiceCreateRequest): Mono<AuditServiceEntity> {
+        validateRequest(request.issuerType, request.organizerId, request.carrierId)
         val now = Instant.now()
         return nextVersion()
             .flatMap { version ->
@@ -106,8 +107,8 @@ class AuditServiceController(
                     serviceCode = request.serviceCode,
                     serviceName = request.serviceName,
                     issuerType = request.issuerType,
-                    organizerId = request.organizerId,
-                    carrierId = request.carrierId,
+                    organizerId = if (request.issuerType == "ORGANIZER") request.organizerId else null,
+                    carrierId = if (request.issuerType == "CARRIER") request.carrierId else null,
                     isActive = request.isActive,
                     createdAt = now,
                     updatedAt = now,
@@ -117,6 +118,14 @@ class AuditServiceController(
             }
     }
 
+    private fun validateRequest(issuerType: String, organizerId: UUID?, carrierId: UUID?) {
+        when (issuerType) {
+            "ORGANIZER" -> require(organizerId != null) { "Для типа инициатора 'Организатор' необходимо выбрать организатора" }
+            "CARRIER" -> require(carrierId != null) { "Для типа инициатора 'Перевозчик' необходимо выбрать перевозчика" }
+            else -> throw IllegalArgumentException("Тип инициатора должен быть ORGANIZER или CARRIER")
+        }
+    }
+
     private fun nextVersion(): Mono<Long> =
         databaseClient.sql("SELECT nextval('asop_delta_version_seq')")
             .map { row -> row.get(0, Long::class.javaObjectType)!! }
@@ -124,17 +133,20 @@ class AuditServiceController(
 
     @PutMapping("/api/v1/audit-services/{id}")
     fun update(@PathVariable id: UUID, @RequestBody request: AuditServiceUpdateRequest): Mono<ResponseEntity<AuditServiceEntity>> {
+        val issuerType = request.issuerType ?: ""
+        validateRequest(issuerType, request.organizerId, request.carrierId)
         return template.select(AuditServiceEntity::class.java)
             .matching(org.springframework.data.relational.core.query.Query.query(Criteria.where("audit_service_id").`is`(id)))
             .one()
             .flatMap { existing ->
                 nextVersion().flatMap { version ->
+                    val effectiveIssuerType = request.issuerType ?: existing.issuerType
                     val updated = existing.copy(
                         serviceCode = request.serviceCode ?: existing.serviceCode,
                         serviceName = request.serviceName ?: existing.serviceName,
-                        issuerType = request.issuerType ?: existing.issuerType,
-                        organizerId = if (request.organizerId != null) request.organizerId else existing.organizerId,
-                        carrierId = if (request.carrierId != null) request.carrierId else existing.carrierId,
+                        issuerType = effectiveIssuerType,
+                        organizerId = if (effectiveIssuerType == "ORGANIZER") (request.organizerId ?: existing.organizerId) else null,
+                        carrierId = if (effectiveIssuerType == "CARRIER") (request.carrierId ?: existing.carrierId) else null,
                         isActive = request.isActive ?: existing.isActive,
                         updatedAt = Instant.now(),
                         version = version

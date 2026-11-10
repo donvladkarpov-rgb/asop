@@ -7,6 +7,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.nfc.NfcAdapter
+import android.util.Log
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -32,8 +37,24 @@ fun KrsHandoverScreen(
     val context = LocalContext.current
     val state by KrsHandoverBus.state.collectAsState()
 
+    val activity = remember { resolveActivity(context) }
+    val nfcAdapter = remember { NfcAdapter.getDefaultAdapter(context) }
+
     LaunchedEffect(Unit) {
+        Log.d("KrsHandoverScreen", "LaunchedEffect start")
         viewModel.start()
+    }
+
+    DisposableEffect(Unit) {
+        // Feitian F20 не поддерживает Android HCE (card emulation).
+        // Handover идёт только по Bluetooth: гасим reader/foreground dispatch,
+        // чтобы терминал не пытался считать телефон контролёра как банковскую карту.
+        try { nfcAdapter?.disableReaderMode(activity) } catch (_: Exception) {}
+        try { nfcAdapter?.disableForegroundDispatch(activity) } catch (_: Exception) {}
+        onDispose {
+            // Восстанавливаем нормальный NFC-ридер при уходе с экрана.
+            try { nfcAdapter?.disableForegroundDispatch(activity) } catch (_: Exception) {}
+        }
     }
 
     LaunchedEffect(state) {
@@ -158,4 +179,13 @@ private fun subtitleForState(state: KrsHandoverBus.HandoverState): String = when
     is KrsHandoverBus.HandoverState.Transferring -> "Отправка рейса и оплат"
     is KrsHandoverBus.HandoverState.Success -> "Контролёр получил данные"
     is KrsHandoverBus.HandoverState.Error -> (state as KrsHandoverBus.HandoverState.Error).message
+}
+
+private fun resolveActivity(ctx: Context): Activity? {
+    var c: Context? = ctx
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
 }

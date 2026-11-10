@@ -20,6 +20,9 @@ interface TripPaymentDao {
     @Query("SELECT * FROM trip_payments WHERE trip_session_id = :tripId ORDER BY timestamp ASC")
     fun observeForTrip(tripId: String): Flow<List<TripPaymentEntity>>
 
+    @Query("SELECT * FROM trip_payments WHERE trip_session_id = :tripId ORDER BY timestamp ASC")
+    suspend fun getBySession(tripId: String): List<TripPaymentEntity>
+
     @Query("SELECT * FROM trip_payments WHERE last_sync_at IS NULL ORDER BY timestamp ASC LIMIT 200")
     suspend fun getPendingSync(): List<TripPaymentEntity>
 

@@ -97,7 +97,7 @@ class FullSyncService(
                         val b = u.scheme("https")
                             .host(ep.serviceHost)
                             .port(ep.port)
-                            .path("/api/v1/{resource}/delta")
+                            .path("/api/v1/${ep.resource}/delta")
                             .queryParam("includeDeleted", true)
                             .queryParam("limit", LIMIT)
                         if (table == "asop_users" || !isUserCard) {
@@ -107,7 +107,7 @@ class FullSyncService(
                             b.queryParam("userIdsIn", userIds.joinToString(","))
                         }
                         cursor?.let { b.queryParam("versionSince", it.toString()) }
-                        b.build(ep.resource)
+                        b.build()
                     }.retrieve().bodyToFlux(JsonNode::class.java)
                         .collectList()
                         .onErrorResume { err ->
@@ -123,12 +123,12 @@ class FullSyncService(
                                     val b = u.scheme("https")
                                         .host(ep.serviceHost)
                                         .port(ep.port)
-                                        .path("/api/v1/{resource}/delta")
+                                        .path("/api/v1/${ep.resource}/delta")
                                         .queryParam("includeDeleted", true)
                                         .queryParam("limit", LIMIT)
                                         .queryParam("userIdsIn", batch.joinToString(","))
                                     cursor?.let { b.queryParam("versionSince", it.toString()) }
-                                    b.build(ep.resource)
+                                    b.build()
                                 }.retrieve().bodyToFlux(JsonNode::class.java)
                                     .collectList()
                                     .onErrorResume { err ->

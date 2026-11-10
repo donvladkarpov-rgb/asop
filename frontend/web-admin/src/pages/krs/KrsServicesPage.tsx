@@ -17,7 +17,7 @@ export function KrsServicesPage() {
     queryKey: ['audit-services', globalRegionId, globalCarrierId],
     queryFn: () => getAuditServices({ regionId: globalRegionId || undefined, carrierId: globalCarrierId || undefined })
   });
-  const { data: organizers } = useQuery({ queryKey: ['organizers'], queryFn: () => getOrganizers() });
+  const { data: organizers } = useQuery({ queryKey: ['organizers', globalRegionId], queryFn: () => getOrganizers(globalRegionId || undefined) });
   const { data: carriers } = useQuery({ queryKey: ['carriers', globalRegionId], queryFn: () => getCarriers(globalRegionId || undefined) });
   const [edit, setEdit] = useState<Partial<AuditService> | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -107,9 +107,17 @@ function ServiceForm({
 }) {
   const [form, setForm] = useState<Partial<AuditService>>(initial || { issuerType: 'ORGANIZER', isActive: true });
 
+  const validationError = (() => {
+    if (!form.serviceCode?.trim()) return 'Введите код службы';
+    if (!form.serviceName?.trim()) return 'Введите название службы';
+    if (form.issuerType === 'ORGANIZER' && !form.organizerId) return 'Выберите организатора';
+    if (form.issuerType === 'CARRIER' && !form.carrierId) return 'Выберите перевозчика';
+    return null;
+  })();
+
   return (
     <div className="form-card" style={{ marginBottom: 20 }}>
-      {error && <div className="form-error" style={{ marginBottom: 12 }}>{error}</div>}
+      {(error || validationError) && <div className="form-error" style={{ marginBottom: 12 }}>{error || validationError}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
         <label>Код <input value={form.serviceCode || ''} onChange={(e) => setForm({ ...form, serviceCode: e.target.value })} /></label>
         <label>Название <input value={form.serviceName || ''} onChange={(e) => setForm({ ...form, serviceName: e.target.value })} /></label>
@@ -142,7 +150,7 @@ function ServiceForm({
         )}
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-        <button className="btn-primary" onClick={() => onSave(form)}>Сохранить</button>
+        <button className="btn-primary" disabled={!!validationError} onClick={() => onSave(form)}>Сохранить</button>
         <button className="btn-secondary" onClick={onCancel}>Отмена</button>
       </div>
     </div>

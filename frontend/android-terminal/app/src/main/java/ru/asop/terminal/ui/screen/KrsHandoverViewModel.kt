@@ -1,9 +1,8 @@
 package ru.asop.terminal.ui.screen
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import android.util.Log
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.launch
 import ru.asop.terminal.krs.KrsHandoverManager
 import javax.inject.Inject
 
@@ -13,19 +12,18 @@ class KrsHandoverViewModel @Inject constructor(
 ) : ViewModel() {
 
     fun start() {
-        viewModelScope.launch {
-            handoverManager.start()
-        }
+        Log.d("KrsHandoverVM", "start() called")
+        handoverManager.start()
     }
 
     fun stop() {
-        viewModelScope.launch {
-            handoverManager.stop()
-        }
+        Log.d("KrsHandoverVM", "stop() called")
+        handoverManager.stop()
     }
 
     override fun onCleared() {
         super.onCleared()
+        Log.d("KrsHandoverVM", "onCleared()")
         handoverManager.stop()
     }
 }

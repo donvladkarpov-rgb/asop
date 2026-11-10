@@ -5,6 +5,7 @@ import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -54,12 +55,19 @@ class MainActivity : ComponentActivity() {
         val flags = NfcAdapter.FLAG_READER_NFC_A or
                 NfcAdapter.FLAG_READER_NFC_B or
                 NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK
+        if (nfcAdapter == null) {
+            Log.w("MainActivity", "NFC adapter not available")
+            return
+        }
+        Log.d("MainActivity", "enableNfcReaderMode flags=$flags")
         nfcAdapter?.enableReaderMode(this, NfcAdapter.ReaderCallback { tag ->
+            Log.d("MainActivity", "NFC tag discovered: ${tag.id.joinToString("") { "%02X".format(it) }}")
             callback(tag)
         }, flags, null)
     }
 
     fun disableNfcReaderMode() {
+        Log.d("MainActivity", "disableNfcReaderMode")
         nfcAdapter?.disableReaderMode(this)
     }
 }

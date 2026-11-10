@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as api from '../../api/auditTasks';
-import { getAdminUsers, getUserRoles } from '../../api/routes';
+import { getAdminUsers, getUserRoles, getUserKrs } from '../../api/routes';
 import { getRoles } from '../../api/reference';
+import { useGlobalFilter } from '../../contexts/GlobalFilterContext';
 import type { AuditBrigade, AuditBrigadeMember, AuditTask } from '../../types/reference';
 
 function errMsg(e: any, fallback: string): string {
@@ -17,11 +18,19 @@ function fmtDate(iso?: string | null): string {
 
 export function KrsBrigadesPage() {
   const qc = useQueryClient();
+  const { regionId: globalRegionId, carrierId: globalCarrierId } = useGlobalFilter();
   const { data, isLoading, error } = useQuery({ queryKey: ['audit-brigades'], queryFn: () => api.getAuditBrigades() });
-  const { data: tasks } = useQuery({ queryKey: ['audit-tasks'], queryFn: () => api.getAuditTasks() });
-  const { data: users } = useQuery({ queryKey: ['admin-users'], queryFn: () => getAdminUsers() });
+  const { data: tasks } = useQuery({
+    queryKey: ['audit-tasks', globalRegionId, globalCarrierId],
+    queryFn: () => api.getAuditTasks({ regionId: globalRegionId || undefined, carrierId: globalCarrierId || undefined })
+  });
+  const { data: users } = useQuery({
+    queryKey: ['admin-users', globalRegionId, globalCarrierId],
+    queryFn: () => getAdminUsers({ regionId: globalRegionId || undefined, carrierId: globalCarrierId || undefined })
+  });
   const { data: roles } = useQuery({ queryKey: ['roles'], queryFn: () => getRoles() });
   const { data: userRoles } = useQuery({ queryKey: ['user-roles'], queryFn: () => getUserRoles() });
+  const { data: userKrs } = useQuery({ queryKey: ['user-krs'], queryFn: () => getUserKrs() });
   const [edit, setEdit] = useState<Partial<AuditBrigade> & { members?: Partial<AuditBrigadeMember>[] } | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -29,6 +38,7 @@ export function KrsBrigadesPage() {
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['audit-brigades'] });
     qc.invalidateQueries({ queryKey: ['audit-tasks'] });
+    qc.invalidateQueries({ queryKey: ['user-krs'] });
   };
   const createMut = useMutation({
     mutationFn: api.createAuditBrigade,
@@ -65,6 +75,7 @@ export function KrsBrigadesPage() {
           tasks={tasks || []}
           roles={roles || []}
           userRoles={userRoles || []}
+          userKrs={userKrs || []}
           onSave={(d) => createMut.mutate(d)}
           onCancel={() => { setShowForm(false); setEdit(null); setFormError(null); }}
         />
@@ -110,29 +121,44 @@ function BrigadeForm({
   users,
   tasks,
   roles,
-  userRoles
+  userRoles,
+  userKrs
 }: {
   initial?: Partial<AuditBrigade> & { members?: Partial<AuditBrigadeMember>[] } | null;
   onSave: (d: Partial<AuditBrigade> & { members?: Partial<AuditBrigadeMember>[] }) => void;
   onCancel: () => void;
   error?: string | null;
-  users: { id: string; fullName?: string; initials?: string }[];
+  users: { id: string; firstName?: string; lastNameInitial?: string }[];
   tasks: AuditTask[];
   roles: { id: string; roleName: string }[];
   userRoles: { userId: string; roleId?: string | null }[];
+  userKrs: { userId: string; auditServiceId: string }[];
 }) {
   const [form, setForm] = useState<BrigadeFormData>({ members: [], ...(initial || {}) });
   const [userId, setUserId] = useState('');
   const [deviceSerial, setDeviceSerial] = useState('');
 
-  const hasRole = (userId: string, roleName: string) => {
-    const roleId = roles.find(r => r.roleName === roleName)?.id;
-    if (!roleId) return false;
-    return userRoles.some(ur => ur.userId === userId && ur.roleId === roleId);
+  const hasRole = (uId: string, roleName: string) => {
+    const rid = roles.find(r => r.roleName === roleName)?.id;
+    if (!rid) return false;
+    return userRoles.some(ur => ur.userId === uId && ur.roleId === rid);
   };
 
-  const foremanUsers = users.filter(u => hasRole(u.id, 'KRS_FOREMAN'));
-  const controllerUsers = users.filter(u => hasRole(u.id, 'KRS_CONTROLLER'));
+  const selectedTask = tasks.find(t => t.id === form.taskId);
+  const taskKrsId = selectedTask?.assignedAuditServiceId;
+  const krsUserIds = taskKrsId ? new Set(userKrs.filter(uk => uk.auditServiceId === taskKrsId).map(uk => uk.userId)) : null;
+
+  const userName = (u: { id: string; firstName?: string; lastNameInitial?: string }) =>
+    u.firstName || u.lastNameInitial ? `${u.lastNameInitial || ''} ${u.firstName || ''}`.trim() || u.id : u.id;
+
+  const foremanUsers = users.filter(u =>
+    hasRole(u.id, 'KRS_FOREMAN') &&
+    (krsUserIds == null || krsUserIds.has(u.id))
+  );
+  const controllerUsers = users.filter(u =>
+    hasRole(u.id, 'KRS_CONTROLLER') &&
+    (krsUserIds == null || krsUserIds.has(u.id))
+  );
 
   return (
     <div className="form-card" style={{ marginBottom: 20 }}>
@@ -147,7 +173,7 @@ function BrigadeForm({
         <label>Бригадир
           <select value={form.foremanUserId || ''} onChange={(e) => setForm({ ...form, foremanUserId: e.target.value || undefined })}>
             <option value="">—</option>
-            {foremanUsers.map((u) => <option key={u.id} value={u.id}>{u.fullName || u.initials || u.id}</option>)}
+            {foremanUsers.map((u) => <option key={u.id} value={u.id}>{userName(u)}</option>)}
           </select>
         </label>
       </div>
@@ -156,7 +182,7 @@ function BrigadeForm({
         <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'center' }}>
           <select value={userId} onChange={(e) => setUserId(e.target.value)}>
             <option value="">—</option>
-            {controllerUsers.map((u) => <option key={u.id} value={u.id}>{u.fullName || u.initials || u.id}</option>)}
+            {controllerUsers.map((u) => <option key={u.id} value={u.id}>{userName(u)}</option>)}
           </select>
           <input
             placeholder="ANDROID_ID (опц.)"
@@ -174,7 +200,7 @@ function BrigadeForm({
         <ul>
           {form.members?.map((m, i) => (
             <li key={i}>
-              {users.find(u => u.id === m.userId)?.fullName || m.userId}
+              {userName(users.find(u => u.id === m.userId) || { id: m.userId || '' })}
               {' '}({m.role})
               {m.deviceSerial ? <span style={{ color: '#6b7280', marginLeft: 8 }}>SN: {m.deviceSerial}</span> : null}
               <button className="btn-danger btn-sm" style={{ marginLeft: 8 }} onClick={() => setForm({ ...form, members: form.members?.filter((_, idx) => idx !== i) })}>✕</button>

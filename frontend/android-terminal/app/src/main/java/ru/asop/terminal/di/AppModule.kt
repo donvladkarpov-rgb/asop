@@ -218,6 +218,7 @@ object AppModule {
         @ApplicationContext context: Context,
         sessionDao: SessionDao,
         transactionDao: TransactionDao,
+        tripPaymentDao: ru.asop.terminal.db.dao.TripPaymentDao,
         referenceRowDao: ReferenceRowDao,
         terminalKeyDao: TerminalKeyDao,
         terminalKeyCryptor: TerminalKeyCryptor
@@ -225,6 +226,7 @@ object AppModule {
         context,
         sessionDao,
         transactionDao,
+        tripPaymentDao,
         referenceRowDao,
         terminalKeyDao,
         terminalKeyCryptor
@@ -233,9 +235,10 @@ object AppModule {
     @Provides
     @Singleton
     fun provideKrsHandoverManager(
+        @ApplicationContext context: Context,
         payloadBuilder: KrsPayloadBuilder,
         referenceRowDao: ReferenceRowDao
-    ): KrsHandoverManager = KrsHandoverManager(payloadBuilder, referenceRowDao)
+    ): KrsHandoverManager = KrsHandoverManager(context, payloadBuilder, referenceRowDao)
 
     private fun trustAllTrustManager(): X509TrustManager = object : X509TrustManager {
         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}

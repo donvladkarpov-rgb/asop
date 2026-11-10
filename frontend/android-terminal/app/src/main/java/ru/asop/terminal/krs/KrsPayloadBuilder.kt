@@ -11,6 +11,7 @@ import ru.asop.terminal.db.dao.SessionDao
 import ru.asop.terminal.db.dao.TerminalKeyDao
 import ru.asop.terminal.db.dao.TransactionDao
 import ru.asop.terminal.db.entity.TransactionEntity
+import ru.asop.terminal.db.entity.TripPaymentEntity
 import ru.asop.terminal.util.JsonUtil
 
 /**
@@ -21,6 +22,7 @@ class KrsPayloadBuilder(
     private val context: Context,
     private val sessionDao: SessionDao,
     private val transactionDao: TransactionDao,
+    private val tripPaymentDao: ru.asop.terminal.db.dao.TripPaymentDao,
     private val referenceRowDao: ReferenceRowDao,
     private val terminalKeyDao: TerminalKeyDao,
     private val terminalKeyCryptor: TerminalKeyCryptor
@@ -30,6 +32,7 @@ class KrsPayloadBuilder(
         val shift = sessionDao.getCurrentOpenShift() ?: return@withContext null
         val trip = sessionDao.getCurrentOpenTrip(shift.id) ?: return@withContext null
         val transactions = transactionDao.getBySession(trip.id)
+        val tripPayments = tripPaymentDao.getBySession(trip.id)
 
         val routeId = resolveRouteIdFromPath(trip.pathId ?: "")
         val routeName = resolveRouteName(trip.pathId ?: "")
@@ -60,7 +63,7 @@ class KrsPayloadBuilder(
                 openedByUserId = shift.openedByUserId ?: "",
                 openedAt = shift.openedAt
             ),
-            payments = transactions.mapNotNull { it.toPaymentInfo() },
+            payments = (tripPayments.mapNotNull { it.toPaymentInfo() } + transactions.mapNotNull { it.toPaymentInfo() }),
             blacklistsSnapshot = buildBlacklistsSnapshot(),
             benefitsSnapshot = buildBenefitsSnapshot(),
             asopKeyMaterial = buildAsopKeyMaterial(),
@@ -171,6 +174,40 @@ class KrsPayloadBuilder(
             tripsLeftAfter = (meta?.get("tripsAfter") as? Number)?.toInt(),
             passengerName = meta?.get("passengerName")?.toString()
                 ?: resolvePassengerName(meta?.get("cardId")?.toString())
+        )
+    }
+
+    private fun TripPaymentEntity.toPaymentInfo(): KrsPaymentInfo? {
+        val meta = try {
+            metadata?.let { JsonUtil.moshi.adapter(Map::class.java).fromJson(it) as? Map<String, Any?> }
+        } catch (_: Exception) { null }
+
+        val paymentType = when {
+            meta?.get("bankCard") == true -> "BANK"
+            meta?.get("benefitId") != null -> "BENEFIT"
+            else -> "MIFARE"
+        }
+
+        val declined = meta?.get("declined") as? Boolean ?: false
+        val result = when {
+            declined -> "DECLINED"
+            transactionResultId == "00000000-0000-0000-0000-000000000901" -> "OK"
+            transactionResultId == "00000000-0000-0000-0000-000000000903" -> "OK" // VALIDATION_ONLY
+            else -> "DECLINED"
+        }
+
+        return KrsPaymentInfo(
+            transactionId = id,
+            timestamp = timestamp,
+            paymentType = paymentType,
+            amount = amount,
+            result = result,
+            cardId = cardId,
+            uid = meta?.get("uid")?.toString(),
+            maskedPan = meta?.get("cardLast4")?.toString() ?: meta?.get("maskedPan")?.toString(),
+            benefitId = meta?.get("benefitId")?.toString(),
+            tripsLeftAfter = (meta?.get("tripsAfter") as? Number)?.toInt(),
+            passengerName = null
         )
     }
 

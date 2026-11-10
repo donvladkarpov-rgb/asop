@@ -45,7 +45,6 @@ class KrsBluetoothClient {
     suspend fun connectAndReceive(
         context: Context,
         deviceNamePrefix: String,
-        tokenB64: String,
         taskId: String,
         controllerUserId: String,
         controllerCardId: String,
@@ -60,14 +59,20 @@ class KrsBluetoothClient {
                 ?: throw IllegalStateException("Terminal not found by prefix $deviceNamePrefix")
 
             Log.d(TAG, "Connecting to ${device.name} (${device.address})")
-            socket = device.createRfcommSocketToServiceRecord(KRS_RFCOMM_UUID)
+            socket = createSocket(device) ?: throw IllegalStateException("Cannot create Bluetooth socket")
             socket?.connect()
 
-            val input = DataInputStream(socket!!.inputStream)
-            val output = DataOutputStream(socket!!.outputStream)
+            val sock = socket ?: throw IllegalStateException("Socket is null")
+            val input = DataInputStream(sock.inputStream)
+            val output = DataOutputStream(sock.outputStream)
 
-            val token = android.util.Base64.decode(tokenB64, android.util.Base64.DEFAULT)
+            // Терминал (Feitian) не поддерживает HCE, поэтому токен приходит первым по Bluetooth.
+            val tokenSize = input.readInt()
+            if (tokenSize <= 0 || tokenSize > 1024) throw IllegalStateException("Invalid token size: $tokenSize")
+            val token = ByteArray(tokenSize)
+            input.readFully(token)
             val sessionKey = deriveKey(token)
+            Log.d(TAG, "Token received: $tokenSize bytes")
 
             // Отправляем зашифрованный auth
             val authJson = org.json.JSONObject().apply {
@@ -101,6 +106,23 @@ class KrsBluetoothClient {
         } finally {
             socket?.close()
         }
+    }
+
+    private fun createSocket(device: BluetoothDevice): BluetoothSocket? {
+        // Пробуем стандартный insecure socket (совместим с listenUsingInsecureRfcommWithServiceRecord)
+        try {
+            return device.createInsecureRfcommSocketToServiceRecord(KRS_RFCOMM_UUID)
+        } catch (e: Exception) {
+            Log.w(TAG, "Insecure RFCOMM failed, trying reflection on channel $KRS_RFCOMM_PORT", e)
+        }
+        // Fallback: reflection на фиксированный RFCOMM channel (Samsung/старые устройства)
+        try {
+            val method = device.javaClass.getMethod("createInsecureRfcommSocket", Int::class.javaPrimitiveType)
+            return method.invoke(device, KRS_RFCOMM_PORT) as BluetoothSocket
+        } catch (e: Exception) {
+            Log.w(TAG, "Reflection fallback failed", e)
+        }
+        return null
     }
 
     private suspend fun findDevice(context: Context, adapter: BluetoothAdapter, prefix: String): BluetoothDevice? {

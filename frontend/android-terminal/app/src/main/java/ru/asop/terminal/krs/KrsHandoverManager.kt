@@ -21,11 +21,15 @@ import javax.crypto.spec.SecretKeySpec
  * Промпт 020.1: без DESFire/SignatureVerifier.
  */
 class KrsHandoverManager(
+    private val context: android.content.Context,
     private val payloadBuilder: KrsPayloadBuilder,
     private val referenceRowDao: ReferenceRowDao
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val btServer = KrsBluetoothServer()
+    private val wifiServer = KrsWifiServer()
+    private var originalBluetoothName: String? = null
+    private var sessionJob: kotlinx.coroutines.Job? = null
 
     // TODO(prod): заменить на ключ/подпись российской карты Микрон
     private val devHmacKey = "krs-dev-sign-key".toByteArray()
@@ -69,55 +73,126 @@ class KrsHandoverManager(
             KrsHandoverBus.state.value = busState
         }.launchIn(scope)
 
+        wifiServer.state.onEach { wifiState ->
+            val busState = when (wifiState) {
+                is KrsWifiServer.ServerState.Idle -> null
+                is KrsWifiServer.ServerState.Listening -> KrsHandoverBus.HandoverState.WaitingNfc
+                is KrsWifiServer.ServerState.Authenticating -> KrsHandoverBus.HandoverState.Authenticating
+                is KrsWifiServer.ServerState.Transferring -> KrsHandoverBus.HandoverState.Transferring(
+                    wifiState.bytesSent,
+                    wifiState.totalBytes
+                )
+                is KrsWifiServer.ServerState.Success -> {
+                    TonePlayer.successBeep()
+                    KrsHandoverBus.HandoverState.Success(wifiState.paymentsCount)
+                }
+                is KrsWifiServer.ServerState.Error -> {
+                    TonePlayer.errorBeep()
+                    KrsHandoverBus.HandoverState.Error(wifiState.message)
+                }
+            }
+            busState?.let { KrsHandoverBus.state.value = it }
+        }.launchIn(scope)
+
         KrsHandoverBus.authRequest.onEach { request ->
             Log.d("KrsHandoverManager", "Auth request from ${request.controllerUserId} for task ${request.taskId}")
         }.launchIn(scope)
     }
 
     fun start() {
-        // Guard: handover возможен только при открытом рейсе
-        val currentPayload = runCatching {
-            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+        sessionJob?.cancel()
+        sessionJob = scope.launch {
+            Log.d("KrsHandoverManager", "Starting handover...")
+            // Guard: handover возможен только при открытом рейсе
+            val currentPayload = try {
                 payloadBuilder.buildPayload()
+            } catch (e: Exception) {
+                Log.e("KrsHandoverManager", "Failed to build payload", e)
+                null
             }
-        }.getOrNull()
 
-        if (currentPayload == null) {
-            Log.w("KrsHandoverManager", "Handover rejected: no open trip")
-            KrsHandoverBus.state.value =
-                KrsHandoverBus.HandoverState.Error("Рейс не открыт. Передайте данные после открытия рейса.")
-            TonePlayer.errorBeep()
-            return
-        }
+            if (currentPayload == null) {
+                Log.w("KrsHandoverManager", "Handover rejected: no open trip")
+                KrsHandoverBus.state.value =
+                    KrsHandoverBus.HandoverState.Error("Рейс не открыт. Передайте данные после открытия рейса.")
+                TonePlayer.errorBeep()
+                return@launch
+            }
+            Log.d("KrsHandoverManager", "Payload built: ${currentPayload.payments.size} payments")
 
-        KrsHandoverBus.state.value = KrsHandoverBus.HandoverState.WaitingNfc
-        val token = ByteArray(32).apply { java.security.SecureRandom().nextBytes(this) }
+            KrsHandoverBus.state.value = KrsHandoverBus.HandoverState.WaitingNfc
+            val token = ByteArray(32).apply { java.security.SecureRandom().nextBytes(this) }
 
-        if (!registerToken(token)) {
-            Log.w("KrsHandoverManager", "Token replay detected")
-            KrsHandoverBus.state.value = KrsHandoverBus.HandoverState.Error("Ошибка безопасности: повторное использование токена")
-            TonePlayer.errorBeep()
-            return
-        }
+            if (!registerToken(token)) {
+                Log.w("KrsHandoverManager", "Token replay detected")
+                KrsHandoverBus.state.value = KrsHandoverBus.HandoverState.Error("Ошибка безопасности: повторное использование токена")
+                TonePlayer.errorBeep()
+                return@launch
+            }
 
-        KrsDataHostApduService.prepare(token) { currentPayload }
+            // Feitian F20 не поддерживает Android HCE — handover идёт только по Bluetooth/WiFi.
+            // Меняем имя терминала, чтобы КRS мог найти его по Bluetooth (scan mode недоступен без privileged permission).
+            try {
+                val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+                if (adapter != null) {
+                    originalBluetoothName = adapter.name
+                    val serialSuffix = currentPayload.terminalSerial.takeLast(6).ifEmpty { "000000" }
+                    adapter.name = "ASOP-TERM-$serialSuffix"
+                    Log.d("KrsHandoverManager", "BT name set to: ${adapter.name}")
+                }
+            } catch (e: Exception) {
+                Log.w("KrsHandoverManager", "Failed to set BT name", e)
+            }
 
-        scope.launch {
-            val payloadJson = buildPayloadJson(currentPayload)
+            KrsDataHostApduService.prepare(token) { currentPayload }
 
-            btServer.start(
-                token = token,
-                payloadProvider = { payloadJson.toByteArray() },
-                authVerifier = { request -> verifyAuth(request) }
-            )
+            val payloadJson = try {
+                buildPayloadJson(currentPayload)
+            } catch (e: Exception) {
+                Log.e("KrsHandoverManager", "Failed to serialize payload", e)
+                KrsHandoverBus.state.value = KrsHandoverBus.HandoverState.Error("Ошибка подготовки данных: ${e.message}")
+                return@launch
+            }
+
+            Log.d("KrsHandoverManager", "Starting BT server")
+            launch {
+                btServer.start(
+                    token = token,
+                    payloadProvider = { payloadJson.toByteArray() },
+                    authVerifier = { request -> verifyAuth(request) }
+                )
+            }
+
+            Log.d("KrsHandoverManager", "Starting WiFi server")
+            launch {
+                wifiServer.start(
+                    context = context,
+                    token = token,
+                    terminalSerial = currentPayload.terminalSerial,
+                    payloadProvider = { payloadJson.toByteArray() },
+                    authVerifier = { request -> verifyAuth(request) }
+                )
+            }
         }
     }
 
     fun stop() {
         btServer.stop()
+        wifiServer.stop()
+        sessionJob?.cancel()
+        sessionJob = null
         KrsDataHostApduService.reset()
+        try {
+            android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.let { adapter ->
+                originalBluetoothName?.let { name ->
+                    adapter.name = name
+                    Log.d("KrsHandoverManager", "BT name restored to: $name")
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("KrsHandoverManager", "Failed to restore BT name", e)
+        }
         KrsHandoverBus.state.value = KrsHandoverBus.HandoverState.Idle
-        scope.cancel()
     }
 
     private suspend fun verifyAuth(request: KrsAuthRequest): Boolean {
@@ -127,10 +202,10 @@ class KrsHandoverManager(
             return false
         }
 
-        // 2. Проверяем timestamp (±60 сек)
+        // 2. Проверяем timestamp (±5 мин; dev-допуск, т.к. часы устройств могут расходиться и пользователь не мгновенно нажимает)
         val now = System.currentTimeMillis()
-        if (kotlin.math.abs(now - request.timestamp) > 60_000) {
-            Log.w("KrsHandoverManager", "Auth timestamp too old: ${request.timestamp}")
+        if (kotlin.math.abs(now - request.timestamp) > 300_000) {
+            Log.w("KrsHandoverManager", "Auth timestamp too old: ${request.timestamp}, now=$now, diff=${kotlin.math.abs(now - request.timestamp)}")
             return false
         }
 
@@ -201,9 +276,13 @@ class KrsHandoverManager(
     private fun verifyHmacSignature(request: KrsAuthRequest): Boolean {
         return try {
             val payload = "${request.controllerUserId}:${request.controllerCardId}:${request.controllerRole}:${request.taskId}:${request.timestamp}"
+            Log.d("KrsHandoverManager", "HMAC payload: $payload")
+            Log.d("KrsHandoverManager", "HMAC signature: ${request.signature}")
             val mac = Mac.getInstance("HmacSHA256")
             mac.init(SecretKeySpec(devHmacKey, "HmacSHA256"))
             val expected = mac.doFinal(payload.toByteArray())
+            val expectedB64 = Base64.encodeToString(expected, Base64.DEFAULT)
+            Log.d("KrsHandoverManager", "HMAC expected: $expectedB64")
             val actual = Base64.decode(request.signature, Base64.DEFAULT)
             actual.size == expected.size && actual.indices.all { actual[it] == expected[it] }
         } catch (e: Exception) {
@@ -213,10 +292,13 @@ class KrsHandoverManager(
     }
 
     private fun isRoleAllowed(memberRole: String, requestedRole: String): Boolean {
-        return when (requestedRole) {
-            "KRS_ADMIN" -> memberRole == "KRS_ADMIN"
-            "KRS_FOREMAN" -> memberRole in listOf("KRS_FOREMAN", "KRS_ADMIN")
-            "KRS_CONTROLLER" -> memberRole in listOf("KRS_CONTROLLER", "KRS_FOREMAN", "KRS_ADMIN")
+        // Нормализуем роли: backend хранит "CONTROLLER"/"FOREMAN", KRS-app шлёт "KRS_CONTROLLER".
+        val normalizedMember = memberRole.uppercase().removePrefix("KRS_").ifEmpty { memberRole }
+        val normalizedRequest = requestedRole.uppercase().removePrefix("KRS_").ifEmpty { requestedRole }
+        return when (normalizedRequest) {
+            "ADMIN" -> normalizedMember == "ADMIN"
+            "FOREMAN" -> normalizedMember in listOf("FOREMAN", "ADMIN")
+            "CONTROLLER" -> normalizedMember in listOf("CONTROLLER", "FOREMAN", "ADMIN")
             else -> false
         }
     }

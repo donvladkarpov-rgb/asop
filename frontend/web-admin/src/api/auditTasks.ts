@@ -1,7 +1,7 @@
 import apiClient from './client';
 import type { AuditBrigade, AuditBrigadeMember, AuditTask } from '../types/reference';
 
-export const getAuditTasks = (params?: { status?: string; carrierId?: string }) =>
+export const getAuditTasks = (params?: { status?: string; regionId?: string; carrierId?: string }) =>
   apiClient.get<AuditTask[]>('/audit/tasks', { params }).then((r) => r.data);
 
 export const getAuditTask = (id: string) =>
@@ -15,6 +15,9 @@ export const updateAuditTask = (id: string, data: Partial<AuditTask>) =>
 
 export const deleteAuditTask = (id: string) =>
   apiClient.delete(`/audit/tasks/${id}`);
+
+export const assignAuditTask = (id: string) =>
+  apiClient.put<AuditTask>(`/audit/tasks/${id}/assign`, {}).then((r) => r.data);
 
 export const openAuditTask = (id: string) =>
   apiClient.put<AuditTask>(`/audit/tasks/${id}/open`, {}).then((r) => r.data);

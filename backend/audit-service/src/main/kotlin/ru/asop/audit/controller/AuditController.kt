@@ -29,7 +29,7 @@ class AuditController(
 
     // ---------- Delta endpoints (prompt 020 / 020.1) ----------
 
-    @GetMapping("/api/v1/audit/tasks/delta")
+    @GetMapping("/tasks/delta")
     fun listTasksDelta(
         @RequestParam(required = false) versionSince: Long?,
         @RequestParam(required = false, defaultValue = "false") includeDeleted: Boolean,
@@ -38,7 +38,7 @@ class AuditController(
         return auditService.listTasksDelta(versionSince, includeDeleted, limit)
     }
 
-    @GetMapping("/api/v1/audit/brigades/delta")
+    @GetMapping("/brigades/delta")
     fun listBrigadesDelta(
         @RequestParam(required = false) versionSince: Long?,
         @RequestParam(required = false, defaultValue = "false") includeDeleted: Boolean,
@@ -49,7 +49,7 @@ class AuditController(
             .all()
     }
 
-    @GetMapping("/api/v1/audit/brigade-members/delta")
+    @GetMapping("/brigade-members/delta")
     fun listBrigadeMembersDelta(
         @RequestParam(required = false) versionSince: Long?,
         @RequestParam(required = false, defaultValue = "false") includeDeleted: Boolean,
@@ -90,6 +90,15 @@ class AuditController(
         request: AuditTaskUpdateRequest
     ): Mono<ResponseEntity<AuditTaskResponse>> {
         return auditService.updateTask(id, request)
+            .map { ResponseEntity.ok(it) }
+            .onErrorResume(IllegalStateException::class.java) {
+                Mono.just(ResponseEntity.badRequest().build())
+            }
+            .defaultIfEmpty(ResponseEntity.notFound().build())
+    }
+
+    override fun assignTask(id: UUID): Mono<ResponseEntity<AuditTaskResponse>> {
+        return auditService.assignTask(id)
             .map { ResponseEntity.ok(it) }
             .onErrorResume(IllegalStateException::class.java) {
                 Mono.just(ResponseEntity.badRequest().build())

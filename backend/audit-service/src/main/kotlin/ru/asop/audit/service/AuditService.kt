@@ -211,6 +211,10 @@ class AuditService(
             }
     }
 
+    fun assignTask(id: UUID): Mono<AuditTaskResponse> {
+        return setTaskStatus(id, AuditTaskStatus.ASSIGNED)
+    }
+
     fun openTask(id: UUID): Mono<AuditTaskResponse> {
         return setTaskStatus(id, AuditTaskStatus.OPEN)
     }
@@ -299,6 +303,24 @@ class AuditService(
                 createdAt = now,
                 updatedAt = now
             )
+        }.toMutableList()
+
+        // Бригадир автоматически становится членом бригады с ролью FOREMAN,
+        // чтобы он мог проходить handover авторизацию на терминале.
+        request.foremanUserId?.let { foremanId ->
+            if (members.none { it.userId == foremanId }) {
+                members.add(
+                    AuditBrigadeMemberEntity(
+                        memberId = UuidUtils.newId(),
+                        brigadeId = brigadeId,
+                        userId = foremanId,
+                        role = "FOREMAN",
+                        deviceSerial = null,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                )
+            }
         }
 
         return transactionalOperator.transactional(

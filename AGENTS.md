@@ -936,7 +936,7 @@ FK: fk_gps_vehicle→ASOP_VEHICLES (CASCADE), fk_gps_path→ASOP_PATHS, fk_gps_s
 
 ## КРС-приложение (промпт 020 / 020.1 / 020.2)
 
-Android-приложение для контролёров КРС (`frontend/android-krs`, standalone Gradle-сборка, composite `android-nfc`, **включён в корневой `settings.gradle.kts`** как `includeBuild("frontend/android-krs")`) получает данные рейса с терминала по **NFC + Bluetooth Classic handover** и выполняет offline-проверки пассажирских карт.
+Android-приложение для контролёров КРС (`frontend/android-krs`, standalone Gradle-сборка, composite `android-nfc`, **включён в корневой `settings.gradle.kts`** как `includeBuild("frontend/android-krs")`) получает данные рейса с терминала по **WiFi (UDP beacon + TCP + AES-GCM)** и выполняет offline-проверки пассажирских карт.
 
 **Промпт 020.1** — рефакторинг: VCM1-only, вход по карте КРС-сотрудника, исправлены критические баги handover, backend-таблицы `ASOP_AUDIT_TASK_PATHS`/`ASOP_AUDIT_INSPECTION_DETAILS`, DB-фильтрация, валидация статусов.
 
@@ -945,24 +945,22 @@ Android-приложение для контролёров КРС (`frontend/and
 ### Архитектура handover
 
 ```
-Android KRS (controller)  ←── NFC APDU ──►  Android Terminal (Feitian F20)
-       │                                        │
-       └──── Bluetooth RFCOMM (encrypted) ──────┘
+Android KRS (controller)  ←── UDP beacon ──►  Android Terminal (Feitian F20)
+       │                                       │
+       └────────── TCP + AES-GCM ──────────────┘
 ```
 
 - **Терминал** (`frontend/android-terminal`):
-  - `krs/KrsDataHostApduService` — HCE-сервис с AID `A000000527200101`, отдаёт `deviceNamePrefix` + RFCOMM port + session token (**без MAC**, т.к. `BluetoothAdapter.getAddress()` возвращает `02:00:00:00:00:00` на Android 10+).
-  - `krs/KrsBluetoothServer` — RFCOMM server на UUID `A0B0C0D0-0000-1000-8000-00805F9B34FB`, `withTimeoutOrNull(30_000)` на accept, отправляет JSON payload с рейсом/оплатами (AES-GCM, сессионный ключ через **HKDF-SHA256** из `token`).
+  - `krs/KrsWifiServer` — WiFi handover server: рассылает UDP beacon (`ASOP-TERM:<token>:<ip>:<port>`), принимает TCP-соединение, выполняет HMAC-SHA256 auth по `taskId` и роли контролёра, отправляет JSON payload с рейсом/оплатами (AES-GCM, сессионный ключ через **HKDF-SHA256** из `token`).
   - `krs/KrsHandoverManager` — перед стартом проверяет, что на терминале **открыт рейс**; генерирует 32-байтный `token` и регистрирует его в replay-store (TTL 2 мин). `verifyAuth()` проверяет `taskId`, роль, HMAC-SHA256 dev-подпись (±60 с), членство в бригаде конкретного задания (`ACTIVE`), `currentTrip.pathId ∈ task.pathIds`, чёрный список `controllerCardId`.
-  - `krs/KrsPayloadBuilder` — формирует payload из текущего `TRIP` + `SHIFT` + `transactions`, включая `blacklistsSnapshot`, `benefitsSnapshot`, `asopKeyMaterial`.
+  - `krs/KrsPayloadBuilder` — формирует payload из текущего `TRIP` + `SHIFT` + `trip_payments` + legacy `transactions`, включая `blacklistsSnapshot`, `benefitsSnapshot`, `asopKeyMaterial`.
   - `ui/screen/KrsHandoverScreen` — экран прогресса в drawer «Передать данные КРС».
 - **KRS-приложение** (`frontend/android-krs`):
   - `ui/screen/LoginScreen.kt` — вход по NFC-tap карты контролёра (VCM1), identity сохраняется в `EncryptedSharedPreferences`.
-  - `nfc/KrsNfcReader` — reader mode, SELECT AID, GET BT INFO, отправка auth с `taskId`.
   - `nfc/ControllerCardReader` — чтение своей карты КРС (VCM1).
   - `nfc/PassengerCardReader` — чтение пассажирских VCM1-карт (sector 1, `cardId`, `bitmask`, `tripsLeft`, `entityUuid`).
-  - `bt/KrsBluetoothClient` — discovery терминала по `deviceNamePrefix` (`ASOP-TERM-*`) через bonded devices + `BluetoothAdapter.startDiscovery()` с `BroadcastReceiver` на `ACTION_FOUND` (10 с), runtime-разрешения `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` (Android 12+) или `ACCESS_FINE_LOCATION` (Android 6–11); RFCOMM client, получает encrypted payload.
-  - `data/PassengerCheckUseCase` — offline-логика: blacklist → VCM1 `tripsLeft > 0` → fallback по `payments`.
+  - `bt/KrsWifiClient` — получает UDP beacon, подключается по TCP, расшифровывает payload.
+  - `data/PassengerCheckUseCase` — offline-логика: blacklist → payment по `cardId`/`uid` → льгота по `userId` из карты → VCM1 `tripsLeft > 0` → fallback по `payments`.
   - `data/Repository` — `EncryptedSharedPreferences` для identity, offline проверки + chunked upload inspections на сервер (≤50 checks за запрос).
   - `db/AppDatabase` — Room: `checks`, `trip_snapshots`.
   - UI: Login / Home / Check / Tasks (OMEGA-стиль).
@@ -1004,6 +1002,14 @@ Android KRS (controller)  ←── NFC APDU ──►  Android Terminal (Feitia
 - Исправлено создание заданий/бригад/актов: `R2dbcEntityTemplate.insert()` вместо `ReactiveCrudRepository.save()` для новых сущностей; `AuditTaskPathEntity` приведена к схеме БД (убраны `created_at`/`updated_at`).
 - На странице «Пользователи КРС» dropdown «Пользователь» тоже фильтруется глобальным фильтром.
 
+### Исправления и доработки (2026-11-10)
+
+- **Handover КРС переведён на WiFi**: терминал (`KrsWifiServer`) шлёт UDP beacon, KRS (`KrsWifiClient`) подключается по TCP; убраны HCE и Bluetooth Classic (Feitian F20 не поддерживает HCE, Bluetooth discoverability нестабилен).
+- `docker-compose.yml`: `keycloak` `mem_limit` увеличен до 2048m (Keycloak 25 OOM при старте).
+- `audit-service`: при создании бригады бригадир (`KRS_FOREMAN`) автоматически добавляется в `ASOP_AUDIT_BRIGADE_MEMBERS`.
+- `KrsPayloadBuilder` теперь включает в payload `trip_payments` (МИФЕР + банковские оплаты) наряду с legacy `transactions`; для банковских оплат сохраняется UID карты.
+- `PassengerCheckUseCase`: проверка по `cardId`/`uid` из оплат, затем льгота по `userId` карты, затем остаток поездок `tripsLeft`; чтение карты и проверка в KRS выполняются в `Dispatchers.IO`.
+
 ### Сборка
 
 ```bash
@@ -1020,4 +1026,4 @@ cd frontend/web-admin && npm run build
 - Авторизация KRS-app — API-key (как passenger-app), не JWT/mTLS.
 - Для чтения карты КРС на входе используется dev/zero ASOP-ключ; в проде нужна защищённая доставка ключей в KRS-app.
 - Не реализованы отчёты по проверкам КРС.
-- Не протестировано на реальном Feitian F20 (риск параллельной работы HCE и FTSDK reader).
+- Проверка банковских карт в KRS работает только если UID карты сохранён в `trip_payments` терминала; в проде требуется надёжная связка PAN/UID.

@@ -101,7 +101,7 @@ class DeltaSyncService(
                 val builder = u.scheme("https")
                     .host(ep.serviceHost)
                     .port(ep.port)
-                    .path("/api/v1/{resource}/delta")
+                    .path("/api/v1/${ep.resource}/delta")
                     .queryParam("includeDeleted", true)
                     .queryParam("limit", LIMIT)
                 carrierId?.let { builder.queryParam("carrierId", it.toString()) }
@@ -111,7 +111,7 @@ class DeltaSyncService(
                 auditServiceId?.let { builder.queryParam("auditServiceId", it.toString()) }
                 cardsDistributorId?.let { builder.queryParam("cardsDistributorId", it.toString()) }
                 cursor?.let { builder.queryParam("versionSince", it.toString()) }
-                builder.build(ep.resource)
+                builder.build()
             }.retrieve().bodyToFlux(JsonNode::class.java)
                 .collectList()
                 .onErrorResume { err ->
@@ -140,12 +140,12 @@ class DeltaSyncService(
                         val builder = u.scheme("https")
                             .host(ep.serviceHost)
                             .port(ep.port)
-                            .path("/api/v1/{resource}/delta")
+                            .path("/api/v1/${ep.resource}/delta")
                             .queryParam("includeDeleted", true)
                             .queryParam("limit", LIMIT)
                         builder.queryParam("userIdsIn", batch.joinToString(","))
                         cursor?.let { builder.queryParam("versionSince", it.toString()) }
-                        builder.build(ep.resource)
+                        builder.build()
                     }.retrieve().bodyToFlux(JsonNode::class.java)
                         .collectList()
                         .onErrorResume { err ->

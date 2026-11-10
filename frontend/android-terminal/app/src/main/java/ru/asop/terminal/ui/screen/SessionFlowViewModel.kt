@@ -1045,6 +1045,7 @@ class SessionFlowViewModel @Inject constructor(
                     put("rrn", result.rrn ?: org.json.JSONObject.NULL)
                     put("benefitId", org.json.JSONObject.NULL)
                     put("tripsAt", now)
+                    put("uid", _state.value.lastTapUidHex ?: org.json.JSONObject.NULL)
                 }.toString()
 
                 val payment = TripPaymentEntity(

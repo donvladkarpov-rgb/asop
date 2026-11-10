@@ -71,6 +71,12 @@ class KrsBluetoothServer {
 
             _state.value = ServerState.Authenticating
 
+            // Без NFC/HCE на Feitian токен не передаётся по NFC — шлём его первым по Bluetooth.
+            output.writeInt(token.size)
+            output.write(token)
+            output.flush()
+            Log.d(TAG, "Token sent: ${token.size} bytes")
+
             // Читаем зашифрованный auth request
             val ivSize = input.readInt()
             val iv = ByteArray(ivSize)

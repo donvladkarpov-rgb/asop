@@ -27,7 +27,7 @@ android {
 
         buildConfigField("String", "GATEWAY_BASE_URL", "\"https://$gatewayHost:8080\"")
         buildConfigField("String", "API_KEY", "\"${localProps.getProperty("krs.api.key", "asop-passenger-prod-key-2026")}\"")
-        buildConfigField("String", "API_SECRET", "\"${localProps.getProperty("krs.api.secret", "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6e1f2")}\"")
+        buildConfigField("String", "API_SECRET", "\"${localProps.getProperty("krs.api.secret", "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2")}\"")
     }
 
     buildTypes {

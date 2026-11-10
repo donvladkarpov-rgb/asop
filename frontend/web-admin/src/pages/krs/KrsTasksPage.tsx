@@ -5,6 +5,7 @@ import { getCarriers } from '../../api/carriers';
 import { getRoutes, getPaths } from '../../api/routes';
 import { getAuditServices } from '../../api/routes';
 import { getOrganizers } from '../../api/reference';
+import { useGlobalFilter } from '../../contexts/GlobalFilterContext';
 import type { Path } from '../../api/routes';
 import type { AuditTask } from '../../types/reference';
 import type { AuditService } from '../../api/routes';
@@ -21,12 +22,16 @@ function fmtDate(iso?: string | null): string {
 
 export function KrsTasksPage() {
   const qc = useQueryClient();
-  const { data, isLoading, error } = useQuery({ queryKey: ['audit-tasks'], queryFn: () => api.getAuditTasks() });
-  const { data: carriers } = useQuery({ queryKey: ['carriers'], queryFn: () => getCarriers() });
-  const { data: services } = useQuery({ queryKey: ['audit-services'], queryFn: () => getAuditServices() });
-  const { data: routes } = useQuery({ queryKey: ['routes'], queryFn: () => getRoutes() });
-  const { data: paths } = useQuery({ queryKey: ['paths'], queryFn: () => getPaths() });
-  const { data: organizers } = useQuery({ queryKey: ['organizers'], queryFn: () => getOrganizers() });
+  const { regionId: globalRegionId, carrierId: globalCarrierId } = useGlobalFilter();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['audit-tasks', globalRegionId, globalCarrierId],
+    queryFn: () => api.getAuditTasks({ regionId: globalRegionId || undefined, carrierId: globalCarrierId || undefined })
+  });
+  const { data: carriers } = useQuery({ queryKey: ['carriers', globalRegionId], queryFn: () => getCarriers(globalRegionId || undefined) });
+  const { data: services } = useQuery({ queryKey: ['audit-services', globalRegionId, globalCarrierId], queryFn: () => getAuditServices({ regionId: globalRegionId || undefined, carrierId: globalCarrierId || undefined }) });
+  const { data: routes } = useQuery({ queryKey: ['routes', globalRegionId], queryFn: () => getRoutes({ regionId: globalRegionId || undefined }) });
+  const { data: paths } = useQuery({ queryKey: ['paths', globalRegionId], queryFn: () => getPaths({ regionId: globalRegionId || undefined }) });
+  const { data: organizers } = useQuery({ queryKey: ['organizers', globalRegionId], queryFn: () => getOrganizers(globalRegionId || undefined) });
   const [edit, setEdit] = useState<Partial<AuditTask> | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -46,6 +51,11 @@ export function KrsTasksPage() {
     mutationFn: api.deleteAuditTask,
     onSuccess: invalidate,
     onError: (e: any) => alert(errMsg(e, 'Ошибка удаления')),
+  });
+  const assignMut = useMutation({
+    mutationFn: api.assignAuditTask,
+    onSuccess: invalidate,
+    onError: (e: any) => alert(errMsg(e, 'Ошибка')),
   });
   const openMut = useMutation({
     mutationFn: api.openAuditTask,
@@ -98,6 +108,7 @@ export function KrsTasksPage() {
               <td>{t.description || '—'}</td>
               <td>{fmtDate(t.updatedAt)}</td>
               <td style={{ display: 'flex', gap: 8 }}>
+                {t.status === 'DRAFT' && <button className="btn-primary btn-sm" onClick={() => assignMut.mutate(t.id)}>Назначить</button>}
                 {t.status === 'ASSIGNED' && <button className="btn-primary btn-sm" onClick={() => openMut.mutate(t.id)}>Открыть</button>}
                 {t.status === 'OPEN' && <button className="btn-secondary btn-sm" onClick={() => closeMut.mutate(t.id)}>Закрыть</button>}
                 <button className="btn-secondary btn-sm" onClick={() => { setEdit(t); setFormError(null); }}>✎</button>

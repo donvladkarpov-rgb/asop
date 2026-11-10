@@ -6,14 +6,18 @@ import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Vibrator
 import android.util.Base64
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ru.asop.krs.bt.KrsBluetoothClient
+import ru.asop.krs.bt.KrsWifiClient
 import ru.asop.krs.data.AuditTask
 import ru.asop.krs.data.ControllerIdentity
 import ru.asop.krs.data.PassengerCheck
@@ -67,6 +71,9 @@ class KrsViewModel(context: android.content.Context) : ViewModel() {
     var nfcTagCallback by mutableStateOf<((Tag) -> Unit)?>(null)
         private set
 
+    var lastCheck by mutableStateOf<PassengerCheck?>(null)
+        private set
+
     fun registerNfcTagCallback(callback: ((Tag) -> Unit)?) {
         nfcTagCallback = callback
     }
@@ -117,30 +124,36 @@ class KrsViewModel(context: android.content.Context) : ViewModel() {
             return
         }
 
-        state = ScreenState.Handover("Приложите устройство к терминалу")
+        state = ScreenState.Handover("Поиск терминала по WiFi...")
         viewModelScope.launch {
             try {
-                val adapter = NfcAdapter.getDefaultAdapter(activity)
-                    ?: throw IllegalStateException("NFC не поддерживается")
-                val info = nfcReader.readTerminalInfo(adapter, activity)
-                    ?: throw IllegalStateException("Не удалось прочитать терминал")
-
-                vibrate(activity)
-                state = ScreenState.Handover("NFC OK. Подключение по Bluetooth...")
-
-                val signature = signAuth(identity, task.id.toString())
-                val payloadJson = btClient.connectAndReceive(
-                    context = activity,
-                    deviceNamePrefix = info.deviceNamePrefix,
-                    tokenB64 = info.tokenB64,
-                    taskId = task.id.toString(),
-                    controllerUserId = identity.userId,
-                    controllerCardId = identity.cardId,
-                    controllerRole = "KRS_CONTROLLER",
-                    signatureB64 = signature
-                ) ?: throw IllegalStateException("Пустой payload")
+                val timestamp = System.currentTimeMillis()
+                val signature = signAuth(identity, task.id.toString(), timestamp)
+                val payloadJson = try {
+                    KrsWifiClient().connectAndReceive(
+                        taskId = task.id.toString(),
+                        controllerUserId = identity.userId,
+                        controllerCardId = identity.cardId,
+                        controllerRole = "KRS_CONTROLLER",
+                        signatureB64 = signature,
+                        timestamp = timestamp
+                    )
+                } catch (e: Exception) {
+                    Log.w("KrsViewModel", "WiFi handover failed, trying Bluetooth", e)
+                    state = ScreenState.Handover("Поиск терминала по Bluetooth...")
+                    btClient.connectAndReceive(
+                        context = activity,
+                        deviceNamePrefix = "ASOP-TERM-",
+                        taskId = task.id.toString(),
+                        controllerUserId = identity.userId,
+                        controllerCardId = identity.cardId,
+                        controllerRole = "KRS_CONTROLLER",
+                        signatureB64 = signature
+                    )
+                } ?: throw IllegalStateException("Пустой payload")
 
                 val payload = parsePayload(payloadJson)
+                Log.d("KrsViewModel", "Payload received: trip=${payload.trip.tripId}, payments=${payload.payments.size}, keys=${payload.asopKeyMaterial.size}")
                 repository.saveTripSnapshot(payload)
                 currentTrip = payload
 
@@ -169,29 +182,42 @@ class KrsViewModel(context: android.content.Context) : ViewModel() {
                     Base64.decode(it, Base64.DEFAULT)
                 } catch (_: Exception) { null }
             }
+            Log.d("KrsViewModel", "Card tapped. Keys available: ${keys.size}, key sizes: ${keys.map { it.size }}")
 
-            val cardData = passengerCardReader.readVcm1(tag, keys)
+            val cardData = withContext(Dispatchers.IO) {
+                passengerCardReader.readVcm1(tag, keys)
+            }
+            Log.d("KrsViewModel", "Card data: $cardData")
             if (cardData != null) {
-                val check = checkUseCase.checkVcm1(
-                    taskId = task.id.toString(),
-                    tripId = trip.trip.tripId,
-                    payload = trip,
-                    cardData = cardData
-                )
+                val check = withContext(Dispatchers.IO) {
+                    checkUseCase.checkVcm1(
+                        taskId = task.id.toString(),
+                        tripId = trip.trip.tripId,
+                        payload = trip,
+                        cardData = cardData
+                    )
+                }
+                Log.d("KrsViewModel", "Check result: ${check.result}")
                 repository.saveCheck(check)
+                lastCheck = check
                 message = "Проверено: ${check.result}"
             } else {
                 // Fallback: попробовать определить по UID (банковская карта или нераспознанная)
                 val uidHex = tag.id.joinToString("") { "%02X".format(it) }
-                val check = checkUseCase.checkByCardIdOrUid(
-                    taskId = task.id.toString(),
-                    tripId = trip.trip.tripId,
-                    payload = trip,
-                    cardId = null,
-                    uid = uidHex,
-                    maskedPan = null
-                )
+                Log.d("KrsViewModel", "Fallback uid=$uidHex, payments=${trip.payments.size}, payment uids=${trip.payments.map { it.uid }}")
+                val check = withContext(Dispatchers.IO) {
+                    checkUseCase.checkByCardIdOrUid(
+                        taskId = task.id.toString(),
+                        tripId = trip.trip.tripId,
+                        payload = trip,
+                        cardId = null,
+                        uid = uidHex,
+                        maskedPan = null
+                    )
+                }
+                Log.d("KrsViewModel", "Fallback check result: ${check.result}, matched uid=${check.uid}, pan=${check.maskedPan}")
                 repository.saveCheck(check)
+                lastCheck = check
                 message = "Проверено (fallback): ${check.result}"
             }
         }
@@ -222,6 +248,7 @@ class KrsViewModel(context: android.content.Context) : ViewModel() {
         viewModelScope.launch {
             val result = repository.loadTasks()
             result.onSuccess { tasks = it }
+            result.onFailure { message = "Ошибка загрузки заданий: ${it.message}" }
         }
     }
 
@@ -229,11 +256,14 @@ class KrsViewModel(context: android.content.Context) : ViewModel() {
         message = text
     }
 
-    private fun signAuth(identity: ControllerIdentity, taskId: String): String {
-        val payload = "${identity.userId}:${identity.cardId}:KRS_CONTROLLER:${taskId}:${System.currentTimeMillis()}"
+    private fun signAuth(identity: ControllerIdentity, taskId: String, timestamp: Long): String {
+        val payload = "${identity.userId}:${identity.cardId}:KRS_CONTROLLER:${taskId}:${timestamp}"
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(devHmacKey, "HmacSHA256"))
-        return Base64.encodeToString(mac.doFinal(payload.toByteArray()), Base64.DEFAULT)
+        val signature = Base64.encodeToString(mac.doFinal(payload.toByteArray()), Base64.DEFAULT)
+        Log.d("KrsViewModel", "HMAC payload: $payload")
+        Log.d("KrsViewModel", "HMAC signature: $signature")
+        return signature
     }
 
     private fun parsePayload(json: String): TripPayload {
