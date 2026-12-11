@@ -194,7 +194,13 @@ class SessionFlowViewModel @Inject constructor(
         // Промпт 016 §3.6: handoff банковской карты в app-payment (режим A).
         val bankPayment: BankPaymentState? = null,
         // Промпт 017 §10: QR фискального чека после успешной банковской оплаты.
-        val fiscalQr: FiscalQrState? = null
+        val fiscalQr: FiscalQrState? = null,
+        // Прикладывание карты водителя в открытом маршруте → переход на экран «Закрыть маршрут».
+        val closeRouteRequested: Boolean = false,
+        // Шапка «Сияние Pro»: инвентарный номер терминала + перевозчик/регион из справочников.
+        val terminalNumber: String? = null,
+        val terminalCarrierName: String? = null,
+        val terminalRegionName: String? = null
     ) {
         val canConfirmOpenShift: Boolean
             get() = cardStep == CardStep.AUTH_OK && submitState == SubmitState.IDLE
@@ -218,7 +224,10 @@ class SessionFlowViewModel @Inject constructor(
         _state.update { it.copy(tripTidId = id, tripTidLabel = label) }
     }
     fun setTripVehicle(id: String?, label: String?) {
-        _state.update { it.copy(tripVehicleId = id, tripVehicleLabel = label, tripRouteId = null, tripRouteLabel = null, tripPathId = null, tripPathLabel = null) }
+        // Порядок полей в дизайне «Сияние Pro»: Маршрут → Направление → Транспорт →
+        // Терминал. Транспорт — последний в каскаде, поэтому маршрут/направление
+        // НЕ сбрасываются (в старой раскладке ТС шло вторым и сбрасывало их).
+        _state.update { it.copy(tripVehicleId = id, tripVehicleLabel = label) }
     }
     fun setTripRoute(id: String?, label: String?) {
         _state.update { it.copy(tripRouteId = id, tripRouteLabel = label, tripPathId = null, tripPathLabel = null) }
@@ -252,32 +261,40 @@ class SessionFlowViewModel @Inject constructor(
         else terminalDao.observePathsByRoute(route)
     }
 
-    private var passengerModeEnabled = false
-
-    /** Промпт 014: переключение в режим приёма пассажиров после открытия рейса. */
+    /**
+     * Промпт 014: переключение в режим приёма пассажиров после открытия рейса.
+     *
+     * Идемпотентно по текущему kind (а НЕ по одноразовому флагу): после возврата
+     * с экрана «Закрыть маршрут» экран пересоздаётся и снова зовёт setKind(OPEN_TRIP),
+     * после чего auto-switch обязан вернуть пользователя в ожидание карт, даже если
+     * он уже был в этом режиме раньше.
+     */
     fun switchToPassengerMode() {
-        if (passengerModeEnabled) return
-        passengerModeEnabled = true
+        if (_state.value.kind == FlowKind.TAP_PASSENGER) return
         _state.update {
             it.copy(
                 kind = FlowKind.TAP_PASSENGER,
                 cardStep = CardStep.IDLE,
                 submitState = SubmitState.IDLE,
-                infoMessage = "Рейс активен. Ждите карты пассажиров",
-                cardTap = null
+                infoMessage = "Маршрут активен. Ждите карты пассажиров",
+                cardTap = null,
+                closeRouteRequested = false
             )
         }
     }
 
+    /** Сброс однократного сигнала перехода на экран «Закрыть маршрут». */
+    fun consumeCloseRouteRequest() {
+        _state.update { it.copy(closeRouteRequested = false) }
+    }
+
     fun exitPassengerMode() {
-        // НЕ сбрасываем passengerModeEnabled — он защищает auto-switch LaunchedEffect
-        // от повторного входа при изменении kind с OPEN_TRIP → TAP_PASSENGER.
         _state.update {
             it.copy(
                 kind = FlowKind.OPEN_TRIP,
                 submitState = SubmitState.ACCEPTED,
                 cardStep = CardStep.IDLE,
-                infoMessage = "Режим ожидания завершён. Рейс активен.",
+                infoMessage = "Режим ожидания завершён. Маршрут активен.",
                 cardTap = null
             )
         }
@@ -292,6 +309,48 @@ class SessionFlowViewModel @Inject constructor(
     /** Вызывается из SessionFlowScreen.DisposableEffect — разрешает потребление NfcTagBus. */
     fun onScreenEnter() {
         screenVisible = true
+        loadTerminalContext()
+    }
+
+    private var terminalContextLoaded = false
+
+    /** Номер терминала + названия перевозчика/региона для шапки сценариев «Сияние Pro». */
+    private fun loadTerminalContext() {
+        if (terminalContextLoaded) return
+        terminalContextLoaded = true
+        viewModelScope.launch {
+            try {
+                val number = syncPreferences.terminalNumber.first()
+                val carrierId = syncPreferences.carrierId.first()
+                val regionId = syncPreferences.regionId.first()
+                val carrierName = carrierId?.let { id ->
+                    referenceRowDao.rawPayloadById("asop_carriers", id)
+                }?.let { raw ->
+                    JSONObject(raw).let { obj ->
+                        obj.optString("carrierName").ifBlank {
+                            obj.optString("shortName")
+                        }.ifBlank { null }
+                    }
+                }
+                val regionName = regionId?.let { id ->
+                    referenceRowDao.rawPayloadById("asop_regions", id)
+                }?.let { raw ->
+                    JSONObject(raw).let { obj ->
+                        obj.optString("municipalDivision").ifBlank {
+                            obj.optString("adminDivision")
+                        }.ifBlank { null }
+                    }
+                }
+                _state.update {
+                    it.copy(
+                        terminalNumber = number,
+                        terminalCarrierName = carrierName,
+                        terminalRegionName = regionName
+                    )
+                }
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun onScreenExit() {
@@ -436,7 +495,7 @@ class SessionFlowViewModel @Inject constructor(
                     else "—"
                     val vehicle = trip.vehicleId?.let { lookupVehicleLabel(it) } ?: "—"
                     val path = trip.pathId?.let { lookupPathLabel(it) } ?: "—"
-                    "Рейс открыт: водитель=$driver, ТС=$vehicle, маршрут=$path"
+                    "Маршрут открыт: водитель=$driver, транспорт=$vehicle, направление=$path"
                 }
                 shift != null -> {
                     val driver = if (shift.openedByUserId != null)
@@ -641,11 +700,11 @@ class SessionFlowViewModel @Inject constructor(
             return
         }
         if (s.openTrip != null) {
-            _state.update { it.copy(submitState = SubmitState.FAILED, errorMessage = "Рейс уже открыт") }
+            _state.update { it.copy(submitState = SubmitState.FAILED, errorMessage = "Маршрут уже открыт") }
             return
         }
         if (s.tripVehicleId == null || s.tripPathId == null) {
-            _state.update { it.copy(submitState = SubmitState.FAILED, errorMessage = "Выберите ТС и путь следования") }
+            _state.update { it.copy(submitState = SubmitState.FAILED, errorMessage = "Выберите транспорт и направление") }
             return
         }
         // Промпт 016 §3.1.7: TID обязателен — на него вешаются все платежи и льготы рейса
@@ -718,7 +777,7 @@ class SessionFlowViewModel @Inject constructor(
                     it.copy(
                         submitState = SubmitState.IDLE,
                         kind = FlowKind.TAP_PASSENGER,
-                        infoMessage = "Рейс открыт. Ждите карты пассажиров",
+                        infoMessage = "Маршрут открыт. Ждите карты пассажиров",
                         cardStep = CardStep.IDLE,
                         cardTap = null,
                         tripTidId = null,
@@ -766,8 +825,11 @@ class SessionFlowViewModel @Inject constructor(
                 val now = System.currentTimeMillis()
                 sessionDao.close(shift.id, closedAt = now, closedByUserId = tap.userId)
 
-                // Промпт 014: каскад — если есть открытый рейс под этой сменой, закрыть его тоже
-                val openTrip = _state.value.openTrip
+                // Каскад: закрываем открытый маршрут этой смены. Берём из БД, а не из
+                // state — при быстром входе на экран state.openTrip мог ещё не приехать
+                // из observeSessions(), и маршрут оставался открытым.
+                val openTrip = runCatching { sessionDao.getCurrentOpenTrip(shift.id) }
+                    .getOrNull() ?: _state.value.openTrip
                 if (openTrip != null && openTrip.parentSessionId == shift.id) {
                     sessionDao.close(openTrip.id, closedAt = now, closedByUserId = tap.userId)
                     val tripPayload = SessionCloseRequest(
@@ -810,7 +872,7 @@ class SessionFlowViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         submitState = SubmitState.ACCEPTED,
-                        infoMessage = "Смена и рейс закрыты",
+                        infoMessage = "Смена и маршрут закрыты",
                         cardStep = CardStep.IDLE,
                         cardTap = null
                     )
@@ -837,7 +899,7 @@ class SessionFlowViewModel @Inject constructor(
         val tap = _state.value.cardTap
         val trip = _state.value.openTrip
         if (trip == null) {
-            _state.update { it.copy(submitState = SubmitState.FAILED, errorMessage = "Рейс уже закрыт") }
+            _state.update { it.copy(submitState = SubmitState.FAILED, errorMessage = "Маршрут уже закрыт") }
             return
         }
         if (tap == null) {
@@ -870,7 +932,7 @@ class SessionFlowViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         submitState = SubmitState.ACCEPTED,
-                        infoMessage = "Рейс закрыт",
+                        infoMessage = "Маршрут закрыт",
                         cardStep = CardStep.IDLE,
                         cardTap = null
                     )
@@ -1385,7 +1447,7 @@ class SessionFlowViewModel @Inject constructor(
         val fare = lookupBankFare(_state.value.openTrip?.pathId)
         if (fare <= 0.0) {
             TonePlayer.errorBeep()
-            val message = "Не найден тариф для рейса — обновите справочники"
+            val message = "Не найден тариф для маршрута — обновите справочники"
             _state.update {
                 it.copy(
                     cardStep = CardStep.IDLE,
@@ -1518,8 +1580,32 @@ class SessionFlowViewModel @Inject constructor(
                             it == ru.asop.nfc.AsopCardType.KRS_DISPATCHER
                         }
                         if (isDriver) {
+                            // Промпт «Сияние Pro»: карта водителя в режиме маршрута — это
+                            // сигнал «закрыть маршрут», а не просто выход в ожидание.
+                            // Тот же tap авторизует закрытие: сохраняем cardTap, иначе
+                            // confirmCloseTrip() потребует приложить карту ещё раз.
                             ru.asop.terminal.nfc.TonePlayer.tapBeep()
-                            exitPassengerMode()
+                            val driverIdentity = outcome.identity
+                            val driverUserId = driverIdentity.entity?.id?.toString().orEmpty()
+                            val driverName = if (driverUserId.isNotBlank()) {
+                                runCatching { lookupUserFullName(driverUserId) }.getOrNull()
+                            } else null
+                            _state.update { current ->
+                                current.copy(
+                                    closeRouteRequested = true,
+                                    cardStep = CardStep.AUTH_OK,
+                                    submitState = SubmitState.IDLE,
+                                    cardTap = CardTapInfo(
+                                        cardId = driverIdentity.cardId.toString(),
+                                        userId = driverUserId,
+                                        userFullName = driverName ?: "Водитель",
+                                        carrierId = current.openShift?.carrierId
+                                            ?: current.cardTap?.carrierId,
+                                        roles = roles.map { it.role },
+                                        tapTimestamp = System.currentTimeMillis()
+                                    )
+                                )
+                            }
                         } else {
                             val isPassengerAnon = roles.any {
                                 it == ru.asop.nfc.AsopCardType.PASSENGER_ANONYMOUS

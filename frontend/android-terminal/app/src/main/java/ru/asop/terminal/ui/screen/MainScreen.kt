@@ -34,7 +34,9 @@ fun MainScreen(
     referenceSyncViewModel: ReferenceSyncViewModel = hiltViewModel(),
     sessionFlowViewModel: SessionFlowViewModel = hiltViewModel(),
     certExpiryViewModel: CertExpiryViewModel = hiltViewModel(),
-    onOpenShift: () -> Unit = {}
+    onOpenShift: () -> Unit = {},
+    onOpenTrip: () -> Unit = {},
+    onCloseShift: () -> Unit = {}
 ) {
     val terminalState by terminalViewModel.state.collectAsState()
     val terminal by terminalViewModel.terminalInfo.collectAsState()
@@ -188,7 +190,7 @@ fun MainScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = when {
-                                sessionState.openTrip != null -> "Рейс открыт"
+                                sessionState.openTrip != null -> "Маршрут открыт"
                                 sessionState.openShift != null -> "Смена открыта"
                                 else -> "Закрыта"
                             },
@@ -198,16 +200,29 @@ fun MainScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = when {
-                                sessionState.openTrip != null -> "Рейс открыт — прикладывайте карты пассажиров."
-                                sessionState.openShift != null -> "Смена открыта. Откройте рейс через меню."
-                                else -> "Откройте смену, чтобы начать рейс и принимать оплату."
+                                sessionState.openTrip != null -> "Маршрут открыт — прикладывайте карты пассажиров."
+                                sessionState.openShift != null -> "Смена открыта. Откройте маршрут через меню."
+                                else -> "Откройте смену, чтобы начать маршрут и принимать оплату."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = OmegaColors.InkSecondary
                         )
-                        if (sessionState.openShift == null) {
-                            Spacer(Modifier.height(14.dp))
-                            OmegaButton(text = "Открыть смену", onClick = onOpenShift)
+                        Spacer(Modifier.height(14.dp))
+                        when {
+                            sessionState.openShift == null ->
+                                OmegaButton(text = "Открыть смену", onClick = onOpenShift)
+                            sessionState.openTrip == null ->
+                                OmegaButton(text = "Открыть маршрут", onClick = onOpenTrip)
+                            else ->
+                                OmegaButton(text = "Перейти к маршруту", onClick = onOpenTrip)
+                        }
+                        if (sessionState.openShift != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Закрыть смену — в меню (маршрут закроется автоматически)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OmegaColors.InkMuted
+                            )
                         }
                     }
                 }
@@ -438,6 +453,9 @@ private fun UploadInformer(
 private fun ShiftTripInformer(state: SessionFlowViewModel.State) {
     val shift = state.openShift
     val trip = state.openTrip
+    // Ничего не открыто — полосу не показываем вовсе. Если открыто и то и другое,
+    // приоритет у маршрута (смена в этот момент и так подразумевается открытой).
+    if (shift == null && trip == null) return
     val bg = when {
         trip != null -> OmegaColors.SuccessBg
         shift != null -> OmegaColors.WarningBg
@@ -448,12 +466,12 @@ private fun ShiftTripInformer(state: SessionFlowViewModel.State) {
         shift != null -> OmegaColors.Warning
         else -> OmegaColors.InkSecondary
     }
-    val msg = state.informerText
-        ?: when {
-            trip != null && shift != null -> "Рейс открыт"
-            shift != null -> "Смена открыта"
-            else -> "Смена закрыта. Откройте смену через меню."
-        }
+    val msg = when {
+        trip != null -> state.informerText?.takeIf { it.startsWith("Маршрут") }
+            ?: "Маршрут открыт"
+        else -> state.informerText?.takeIf { it.startsWith("Смена открыта") }
+            ?: "Смена открыта"
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = bg

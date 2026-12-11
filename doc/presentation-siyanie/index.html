@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сияние Pro — оплата и маршрут · АСОП</title>
+<style>
+  :root{
+    --bg:#010208;
+    --bg-2:#050a1e;
+    --surface:#0b0d18;
+    --stroke:rgba(255,255,255,.10);
+    --text:#ffffff;
+    --muted:#9cd8ff;
+    --dim:rgba(255,255,255,.55);
+    --primary:#2f6bff;
+    --primary-bright:#4c8dff;
+    --cyan:#22d3ff;
+    --green:#10c98a;
+    --red:#ff2d55;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;
+    overflow:hidden;
+  }
+  /* фон */
+  .glow{position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(1200px 700px at 50% -10%, rgba(34,211,255,.20), transparent 60%),
+      radial-gradient(900px 600px at 15% 0%,   rgba(47,107,255,.30), transparent 60%),
+      radial-gradient(900px 700px at 90% 5%,   rgba(107,75,255,.22), transparent 60%),
+      linear-gradient(180deg,#050a1e 0%, #010208 60%);
+  }
+  .glow::after{
+    content:"";position:absolute;inset:0;opacity:.05;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='.5'/></svg>");
+  }
+  .rings{position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(circle at 50% -22%, transparent 0 300px, rgba(255,255,255,.045) 301px 302px, transparent 303px),
+      radial-gradient(circle at 50% -22%, transparent 0 470px, rgba(255,255,255,.035) 471px 472px, transparent 473px),
+      radial-gradient(circle at 50% -22%, transparent 0 660px, rgba(255,255,255,.025) 661px 662px, transparent 663px);
+  }
+
+  /* слайды */
+  .deck{position:relative;z-index:1;height:100%;}
+  .slide{
+    position:absolute;inset:0;display:grid;place-items:center;
+    padding:clamp(20px,4vh,56px) clamp(24px,5vw,88px);
+    opacity:0;transform:translateY(18px) scale(.995);
+    transition:opacity .5s ease, transform .5s ease;
+    pointer-events:none;
+  }
+  .slide.active{opacity:1;transform:none;pointer-events:auto}
+  .inner{width:min(1220px,100%)}
+
+  /* типографика */
+  h1{font-size:clamp(34px,5.4vw,74px);line-height:1.03;letter-spacing:-.03em;margin:0 0 18px}
+  h2{font-size:clamp(26px,3.2vw,44px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px}
+  .kicker{font-size:clamp(12px,1.1vw,14px);letter-spacing:.22em;text-transform:uppercase;color:var(--cyan);opacity:.9}
+  .lead{font-size:clamp(15px,1.35vw,19px);color:var(--dim);max-width:56ch;line-height:1.5}
+  .accent{color:var(--cyan)}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* раскладки */
+  .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);gap:clamp(24px,4vw,64px);align-items:center}
+  .row{display:flex;gap:clamp(10px,1.4vw,22px);align-items:flex-end;justify-content:center}
+  .phone{
+    width:100%;height:auto;border-radius:22px;display:block;
+    box-shadow:0 30px 60px rgba(0,0,0,.55), 0 0 0 1px var(--stroke);
+  }
+  .phones-4 .phone{width:100%}
+  .demo{width:100%;border-radius:20px;display:block;background:#000;
+    box-shadow:0 26px 50px rgba(0,0,0,.55), 0 0 0 1px var(--stroke)}
+  .phones-4{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(10px,1.4vw,20px)}
+  .phones-3{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,1.8vw,26px)}
+  .cap{font-size:clamp(10px,1vw,13px);color:var(--dim);text-align:center;margin-top:10px;line-height:1.35}
+  .cap b{color:var(--text);font-weight:600;display:block}
+
+  /* списки */
+  ul.steps{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:12px}
+  ul.steps li{display:flex;gap:12px;align-items:flex-start;color:var(--dim);font-size:clamp(14px,1.25vw,17px)}
+  ul.steps li b{color:var(--text);font-weight:600}
+  ul.steps .dot{
+    flex:0 0 auto;width:26px;height:26px;border-radius:50%;
+    display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;
+    background:linear-gradient(135deg,var(--primary-bright),var(--primary));
+    box-shadow:0 0 0 1px rgba(255,255,255,.12), 0 8px 20px rgba(47,107,255,.35);
+  }
+  ul.steps .dot.ok{background:linear-gradient(135deg,#8dffd2,var(--green));color:#04140e}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .chip{
+    font-size:clamp(11px,1vw,13px);padding:6px 12px;border-radius:999px;
+    background:rgba(255,255,255,.05);border:1px solid var(--stroke);color:var(--muted)
+  }
+  .chip.green{color:#8dffd2;border-color:rgba(16,201,138,.45);background:rgba(16,201,138,.12)}
+  .chip.blue{color:#cfe2ff;border-color:rgba(47,107,255,.5);background:rgba(47,107,255,.15)}
+
+  /* титул с видео */
+  .hero{position:absolute;inset:0;overflow:hidden}
+  .hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
+  .hero::after{content:"";position:absolute;inset:0;
+    background:radial-gradient(70% 70% at 50% 40%, transparent 0%, rgba(1,2,8,.75) 70%, #010208 100%)}
+  .hero-content{position:relative;z-index:2;text-align:center;max-width:900px;margin:0 auto}
+  .brand{
+    display:inline-flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.24em;
+    text-transform:uppercase;color:var(--muted);border:1px solid var(--stroke);
+    padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.04)
+  }
+  .brand i{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+
+  /* метрики */
+  .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,2vw,28px);margin-top:26px}
+  .metric{border:1px solid var(--stroke);border-radius:20px;padding:clamp(12px,1.6vw,20px);background:rgba(255,255,255,.03)}
+  .metric .v{font-size:clamp(20px,2.4vw,32px);font-weight:700;letter-spacing:-.02em}
+  .metric .l{font-size:clamp(11px,1vw,13px);color:var(--dim);margin-top:4px;line-height:1.35}
+
+  /* навигация */
+  .nav{position:fixed;left:0;right:0;bottom:clamp(10px,2vh,22px);z-index:5;display:flex;justify-content:center;gap:10px;align-items:center}
+  .dots{display:flex;gap:8px}
+  .dot-nav{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.25);cursor:pointer;transition:.25s}
+  .dot-nav.active{background:var(--cyan);box-shadow:0 0 10px var(--cyan);transform:scale(1.15)}
+  .hint{position:fixed;right:clamp(14px,2vw,26px);bottom:clamp(10px,2vh,22px);z-index:5;
+    font-size:11px;color:rgba(255,255,255,.35);letter-spacing:.06em}
+  .progress{position:fixed;left:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--cyan),var(--primary));z-index:6;transition:width .35s ease}
+
+
+  /* печать / PDF: каждый слайд — отдельная страница 16:9 */
+  @media print {
+    @page { size: 1280px 720px; margin: 0; }
+    html, body { overflow: visible; background: #010208; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .glow, .rings, .nav, .hint, .progress { display: none !important; }
+    .deck { height: auto; }
+    .slide {
+      position: relative; inset: auto; height: 720px; width: 1280px;
+      opacity: 1 !important; transform: none !important; page-break-after: always;
+      padding: 56px 88px;
+    }
+    .slide video { display: none; }
+    .slide .hero { position: absolute; inset: 0; background: radial-gradient(circle at 50% 10%, #0b2a63, #010208 70%); }
+    .slide .hero::after { display: none; }
+  }
+
+  @media (max-width:860px){
+    .split{grid-template-columns:1fr;gap:18px}
+    .phones-4{grid-template-columns:repeat(2,1fr)}
+    .phones-3{grid-template-columns:repeat(3,1fr)}
+    .metrics{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="rings"></div>
+
+<main class="deck" id="deck">
+
+  <!-- 1. Титул -->
+  <section class="slide active">
+    <div class="hero">
+      <video src="assets/siyanie-loop.mp4" poster="assets/video-poster.png" autoplay muted loop playsinline></video>
+    </div>
+    <div class="inner hero-content">
+      <div class="brand"><i></i> АСОП · Feitian F20</div>
+      <h1 style="margin-top:22px">Сияние&nbsp;Pro</h1>
+      <p class="lead" style="margin:0 auto">
+        Новый интерфейс терминала: оплата проезда, открытие и закрытие маршрута.
+        Тёмная тема, «стеклянные» поверхности, световые анимации — и та же
+        офлайн-логика под капотом.
+      </p>
+    </div>
+  </section>
+
+  <!-- 2. Оплата -->
+  <section class="slide">
+    <div class="inner">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap">
+        <div>
+          <div class="kicker">01 · Оплата</div>
+          <h2>Восемь состояний — один экран</h2>
+          <p class="lead">Карта, телефон, льгота, остаток поездок, отказ. Цвет и эмблема меняются
+            мгновенно, водителю не нужно читать текст, чтобы понять результат.</p>
+        </div>
+        <div class="chips">
+          <span class="chip blue">NFC</span>
+          <span class="chip green">Оплачено</span>
+          <span class="chip green">Льгота</span>
+          <span class="chip">Нет поездок</span>
+        </div>
+      </div>
+
+      <div class="phones-4" style="margin-top:clamp(16px,3vh,34px)">
+        <figure style="margin:0">
+          <img class="phone" src="assets/pass01.png" alt="Приложите карту">
+          <figcaption class="cap"><b>Ожидание</b>Приложите карту или телефон</figcaption>
+        </figure>
+        <figure style="margin:0">
+          <img class="phone" src="assets/pass02.png" alt="Оплата">
+          <figcaption class="cap"><b>Оплата…</b>62 ₽, не убирайте карту</figcaption>
+        </figure>
+        <figure style="margin:0">
+          <img class="phone" src="assets/pass04.png" alt="Оплачено">
+          <figcaption class="cap"><b>Оплачено</b>бесплатный проезд / льгота</figcaption>
+        </figure>
+        <figure style="margin:0">
+          <img class="phone" src="assets/pass03.png" alt="Осталось поездок">
+          <figcaption class="cap"><b>Остаток</b>осталось поездок: 83</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Открытие маршрута -->
+  <section class="slide">
+    <div class="inner split" style="grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)">
+      <div>
+        <div class="kicker">02 · Водитель</div>
+        <h2>Открытие маршрута</h2>
+        <p class="lead">Один tap картой — и водитель проходит путь от «приложите карту»
+          до старта. Параметры выбираются нижними листами, лишнего не спрашиваем.</p>
+
+        <ul class="steps">
+          <li><span class="dot">1</span><span><b>Карта водителя</b><br>или администратора перевозчика</span></li>
+          <li><span class="dot">2</span><span><b>Маршрут → направление → транспорт → терминал</b><br>каскад, только действующие</span></li>
+          <li><span class="dot ok">3</span><span><b>«Всё верно?»</b><br>ФИО, маршрут, ТС, TID — и «Начать маршрут»</span></li>
+        </ul>
+
+        <div class="chips">
+          <span class="chip">карта = авторизация</span>
+          <span class="chip">нижние листы</span>
+          <span class="chip green">старт в один tap</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="phones-3">
+          <img class="phone" src="assets/drv01.png" alt="Приложите карту водителя">
+          <img class="phone" src="assets/drv02.png" alt="Новый маршрут">
+          <img class="phone" src="assets/drv03.png" alt="Всё верно?">
+        </div>
+        <p class="cap" style="text-align:left;margin-top:14px;opacity:.7">
+          Кадры из макета: в приложении слово «рейс» заменено на «маршрут».
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Закрытие маршрута -->
+  <section class="slide">
+    <div class="inner split">
+      <div>
+        <div class="kicker">03 · Закрытие</div>
+        <h2>Закрытие маршрута</h2>
+        <p class="lead">В режиме маршрута водитель прикладывает карту — и сразу попадает
+          на итоги: время в пути, число проходов, разбивка оплат. Тот же tap подтверждает закрытие.</p>
+
+        <div class="metrics">
+          <div class="metric"><div class="v num">7</div><div class="l">проходов за маршрут</div></div>
+          <div class="metric"><div class="v num">124 ₽</div><div class="l">оплачено картой</div></div>
+          <div class="metric"><div class="v num">1</div><div class="l">льготная поездка</div></div>
+        </div>
+
+        <ul class="steps" style="margin-top:22px">
+          <li><span class="dot">1</span><span><b>Карта водителя в режиме маршрута</b><br>сразу открывает «Закрыть маршрут?»</span></li>
+          <li><span class="dot ok">2</span><span><b>Маршрут закрыт</b><br>зелёный экран, возврат на главный</span></li>
+        </ul>
+      </div>
+
+      <div>
+        <div class="phones-3" style="grid-template-columns:repeat(2,1fr)">
+          <img class="phone" src="assets/real_close_route_deck.png" alt="Закрыть маршрут?">
+          <img class="phone" src="assets/close02.png" alt="Маршрут закрыт">
+        </div>
+        <p class="cap" style="text-align:left;margin-top:14px;opacity:.7">
+          Кадры из макета: в приложении слово «рейс» заменено на «маршрут».
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Под капотом -->
+  <section class="slide">
+    <div class="inner">
+      <div class="kicker">04 · Что под капотом</div>
+      <h2>Дизайн-система и офлайн-логика</h2>
+      <div class="split" style="margin-top:clamp(14px,2.4vh,26px);align-items:start">
+        <div>
+          <ul class="steps">
+            <li><span class="dot">A</span><span><b>Токены из макета</b><br>
+              палитра и тайминги сняты из SVG: авроры и свечение — 2 с linear,
+              кольцо 720°, орбиты ∓90°, pop-in <span class="num">0.84→1</span> с overshoot.</span></li>
+            <li><span class="dot">B</span><span><b>Без blur — честные градиенты</b><br>
+              Android 10 на F20 не умеет RenderEffect: стекло и сияние собраны
+              слоями градиентов и тайловым зерном.</span></li>
+            <li><span class="dot ok">C</span><span><b>Офлайн не теряет данные</b><br>
+              события и сессии в Room, <span class="num">seq</span> в DataStore,
+              WorkManager поднимает очередь после перезагрузки.</span></li>
+          </ul>
+        </div>
+        <div>
+          <video class="demo" src="assets/siyanie-demo.mp4" poster="assets/video-poster.png"
+                 controls muted loop playsinline preload="metadata"></video>
+          <p class="cap" style="text-align:left;margin-top:10px">
+            Демо-ролик (22 с): оплата → открытие маршрута → закрытие.
+          </p>
+          <div class="chips" style="margin-top:14px">
+            <span class="chip blue">Kotlin · Compose</span>
+            <span class="chip">mTLS</span>
+            <span class="chip">Room + DataStore</span>
+            <span class="chip green">готово к пилоту</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="nav"><div class="dots" id="dots"></div></div>
+<div class="hint">← → / пробел · клик по краям</div>
+<div class="progress" id="progress"></div>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const dots = document.getElementById('dots');
+  const progress = document.getElementById('progress');
+  let i = 0;
+
+  slides.forEach((_, idx) => {
+    const d = document.createElement('div');
+    d.className = 'dot-nav' + (idx === 0 ? ' active' : '');
+    d.addEventListener('click', () => go(idx));
+    dots.appendChild(d);
+  });
+
+  function go(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, idx) => s.classList.toggle('active', idx === i));
+    [...dots.children].forEach((d, idx) => d.classList.toggle('active', idx === i));
+    progress.style.width = ((i + 1) / slides.length * 100) + '%';
+    const hero = slides[0].querySelector('video');
+    if (hero) { i === 0 ? hero.play().catch(() => {}) : hero.pause(); }
+    const demo = slides[4].querySelector('video');
+    if (demo) { if (i === 4) demo.play().catch(() => {}); else demo.pause(); }
+  }
+
+  addEventListener('keydown', e => {
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(i + 1); }
+    if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); go(i - 1); }
+    if (e.key === 'Home') go(0);
+    if (e.key === 'End') go(slides.length - 1);
+  });
+
+  document.getElementById('deck').addEventListener('click', e => {
+    (e.clientX > innerWidth / 2) ? go(i + 1) : go(i - 1);
+  });
+
+  let tx = null;
+  addEventListener('touchstart', e => tx = e.touches[0].clientX, {passive:true});
+  addEventListener('touchend', e => {
+    if (tx === null) return;
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) go(i + (dx < 0 ? 1 : -1));
+    tx = null;
+  }, {passive:true});
+
+  go(0);
+</script>
+</body>
+</html>

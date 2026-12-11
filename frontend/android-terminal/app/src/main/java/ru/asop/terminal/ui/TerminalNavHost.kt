@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
@@ -40,6 +41,7 @@ import ru.asop.terminal.ui.screen.CloseShiftScreen
 import ru.asop.terminal.ui.screen.CloseTripScreen
 import ru.asop.terminal.ui.screen.KrsHandoverScreen
 import ru.asop.terminal.ui.screen.MainScreen
+import ru.asop.terminal.ui.screen.SessionFlowViewModel
 import ru.asop.terminal.ui.screen.OpenShiftScreen
 import ru.asop.terminal.ui.screen.OpenTripScreen
 import ru.asop.terminal.ui.screen.ProvisioningScreen
@@ -58,6 +60,11 @@ fun TerminalNavHost() {
     val terminalViewModel: TerminalViewModel = hiltViewModel()
     val terminalId by terminalViewModel.terminalId.collectAsState()
     val terminalInfo by terminalViewModel.terminalInfo.collectAsState()
+
+    // Состояние смены/маршрута для state-aware пунктов меню. VM activity-scoped:
+    // только наблюдает Room, экраны используют свои экземпляры.
+    val sessionHintViewModel: SessionFlowViewModel = hiltViewModel()
+    val sessionState by sessionHintViewModel.state.collectAsState()
 
     val referenceSyncViewModel: ReferenceSyncViewModel = hiltViewModel()
     val pendingDeltaCount by referenceSyncViewModel.pendingDeltaCount.collectAsState()
@@ -198,39 +205,41 @@ fun TerminalNavHost() {
                         )
                     }
 
-                    DrawerGroup("Смена и рейс") {
-                        DrawerItem(
-                            icon = Icons.Default.PlayCircle,
-                            label = "Открыть смену",
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                navController.navigate("open-shift")
-                            }
-                        )
-                        DrawerItem(
-                            icon = Icons.Default.DirectionsBus,
-                            label = "Открыть рейс",
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                navController.navigate("open-trip")
-                            }
-                        )
-                        DrawerItem(
-                            icon = Icons.AutoMirrored.Filled.Logout,
-                            label = "Закрыть смену",
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                navController.navigate("close-shift")
-                            }
-                        )
-                        DrawerItem(
-                            icon = Icons.Default.ConfirmationNumber,
-                            label = "Закрыть рейс",
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                navController.navigate("close-trip")
-                            }
-                        )
+                    DrawerGroup("Смена и маршрут") {
+                        // Пункты зависят от реального состояния: закрыта смена →
+                        // только «Открыть смену»; открыта → «Открыть маршрут» и
+                        // «Закрыть смену»; открыт маршрут → «Перейти к маршруту» +
+                        // «Закрыть смену» (маршрут закроется вместе с ней).
+                        val shift = sessionState.openShift
+                        val trip = sessionState.openTrip
+
+                        if (shift == null) {
+                            DrawerItem(
+                                icon = Icons.Default.PlayCircle,
+                                label = "Открыть смену",
+                                onClick = {
+                                    scope.launch { drawerState.close() }
+                                    navController.navigate("open-shift")
+                                }
+                            )
+                        } else {
+                            DrawerItem(
+                                icon = Icons.Default.DirectionsBus,
+                                label = if (trip != null) "Перейти к маршруту" else "Открыть маршрут",
+                                onClick = {
+                                    scope.launch { drawerState.close() }
+                                    navController.navigate("open-trip")
+                                }
+                            )
+                            DrawerItem(
+                                icon = Icons.AutoMirrored.Filled.Logout,
+                                label = "Закрыть смену",
+                                onClick = {
+                                    scope.launch { drawerState.close() }
+                                    navController.navigate("close-shift")
+                                }
+                            )
+                        }
                         DrawerItem(
                             icon = Icons.Default.Assignment,
                             label = "Передать данные КРС",
@@ -264,24 +273,32 @@ fun TerminalNavHost() {
             }
         }
     ) {
+        // Сценарии «Сияние Pro» (открытие/закрытие маршрута) — полноэкранные:
+        // системный топ-бар и отступы под него убираем, у экрана своя шапка «Назад».
+        val backStackEntry = navController.currentBackStackEntryAsState().value
+        val currentRoute = backStackEntry?.destination?.route
+        val immersiveRoute = currentRoute == "open-trip" || currentRoute == "close-trip"
+
         Scaffold(
             topBar = {
-                TopAppBar(
-                    title = { Text("АСОП Терминал", style = MaterialTheme.typography.titleLarge) },
-                    navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Default.Menu, contentDescription = "Меню", tint = OmegaColors.Ink)
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = OmegaColors.Surface)
-                )
+                if (!immersiveRoute) {
+                    TopAppBar(
+                        title = { Text("АСОП Терминал", style = MaterialTheme.typography.titleLarge) },
+                        navigationIcon = {
+                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                Icon(Icons.Default.Menu, contentDescription = "Меню", tint = OmegaColors.Ink)
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = OmegaColors.Surface)
+                    )
+                }
             },
             containerColor = OmegaColors.Background
         ) { paddingValues ->
             NavHost(
                 navController = navController,
                 startDestination = "welcome",
-                modifier = Modifier.padding(paddingValues)
+                modifier = Modifier.padding(if (immersiveRoute) androidx.compose.foundation.layout.PaddingValues(0.dp) else paddingValues)
             ) {
                 composable("welcome") {
                     val isRegistered = terminalId != null
@@ -311,7 +328,9 @@ fun TerminalNavHost() {
                 }
                 composable("main") {
                     MainScreen(
-                        onOpenShift = { navController.navigate("open-shift") }
+                        onOpenShift = { navController.navigate("open-shift") },
+                        onOpenTrip = { navController.navigate("open-trip") },
+                        onCloseShift = { navController.navigate("close-shift") }
                     )
                 }
                 composable("card-read") {

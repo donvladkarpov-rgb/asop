@@ -1,0 +1,653 @@
+<svg width="720" height="1280" viewBox="0 0 720 1280" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <style>
+        @keyframes kf_aurora_low_transform_0 {
+        0% {
+        transform: translateX(-200px) translateY(1090px) translateX(0px) translateY(-25px) translate(564.219px, 32.519px) rotate(0rad) scaleX(1) translate(-564.219px, -32.519px) rotate(-0.175rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        25% {
+        transform: translateX(-200px) translateY(1090px) translateX(-26.719px) translateY(-22.266px) translate(564.219px, 32.519px) rotate(-0.016rad) scaleX(1.03) translate(-564.219px, -32.519px) rotate(-0.175rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        50% {
+        transform: translateX(-200px) translateY(1090px) translateX(-56.25px) translateY(-15.625px) translate(564.219px, 32.519px) rotate(-0.033rad) scaleX(1.063) translate(-564.219px, -32.519px) rotate(-0.175rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        75% {
+        transform: translateX(-200px) translateY(1090px) translateX(-80.156px) translateY(-7.422px) translate(564.219px, 32.519px) rotate(-0.047rad) scaleX(1.089) translate(-564.219px, -32.519px) rotate(-0.175rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        100% {
+        transform: translateX(-200px) translateY(1090px) translateX(-90px) translateY(0px) translate(564.219px, 32.519px) rotate(-0.052rad) scaleX(1.1) translate(-564.219px, -32.519px) rotate(-0.175rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        }
+        @keyframes kf_aurora_low_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 0.7;
+        }
+        25% {
+        animation-timing-function: linear;
+        opacity: 0.743;
+        }
+        50% {
+        animation-timing-function: linear;
+        opacity: 0.841;
+        }
+        75% {
+        animation-timing-function: linear;
+        opacity: 0.943;
+        }
+        100% {
+        opacity: 1;
+        }
+        }
+        #aurora_low {
+        transform-origin: 0 0;
+        animation:
+        kf_aurora_low_transform_0 2s linear infinite,
+        kf_aurora_low_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_aurora_3_transform_0 {
+        0% {
+        transform: translateX(-260px) translateY(250px) translateX(160px) translateY(0px) translate(626.356px, 45.583px) rotate(0.07rad) scaleX(1.2) translate(-626.356px, -45.583px) rotate(-0.087rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        25% {
+        transform: translateX(-260px) translateY(250px) translateX(142.5px) translateY(8.906px) translate(626.356px, 45.583px) rotate(0.062rad) scaleX(1.178) translate(-626.356px, -45.583px) rotate(-0.087rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        50% {
+        transform: translateX(-260px) translateY(250px) translateX(100px) translateY(18.75px) translate(626.356px, 45.583px) rotate(0.044rad) scaleX(1.125) translate(-626.356px, -45.583px) rotate(-0.087rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        75% {
+        transform: translateX(-260px) translateY(250px) translateX(47.5px) translateY(26.719px) translate(626.356px, 45.583px) rotate(0.021rad) scaleX(1.059) translate(-626.356px, -45.583px) rotate(-0.087rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        100% {
+        transform: translateX(-260px) translateY(250px) translateX(0px) translateY(30px) translate(626.356px, 45.583px) rotate(0rad) scaleX(1) translate(-626.356px, -45.583px) rotate(-0.087rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        }
+        @keyframes kf_aurora_3_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 1;
+        }
+        25% {
+        animation-timing-function: linear;
+        opacity: 0.983;
+        }
+        50% {
+        animation-timing-function: linear;
+        opacity: 0.913;
+        }
+        75% {
+        animation-timing-function: linear;
+        opacity: 0.836;
+        }
+        100% {
+        opacity: 0.8;
+        }
+        }
+        #aurora_3 {
+        transform-origin: 0 0;
+        animation:
+        kf_aurora_3_transform_0 2s linear infinite,
+        kf_aurora_3_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_aurora_2_transform_0 {
+        0% {
+        transform: translateX(-200px) translateY(70px) translateX(0px) translateY(-36px) translate(570.915px, 217.442px) rotate(0rad) scaleX(1) translate(-570.915px, -217.442px) rotate(0.175rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        25% {
+        transform: translateX(-200px) translateY(70px) translateX(38.594px) translateY(-32.062px) translate(570.915px, 217.442px) rotate(0.026rad) scaleX(0.964) translate(-570.915px, -217.442px) rotate(0.175rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        50% {
+        transform: translateX(-200px) translateY(70px) translateX(81.25px) translateY(-22.5px) translate(570.915px, 217.442px) rotate(0.055rad) scaleX(0.925) translate(-570.915px, -217.442px) rotate(0.175rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        75% {
+        transform: translateX(-200px) translateY(70px) translateX(115.781px) translateY(-10.687px) translate(570.915px, 217.442px) rotate(0.078rad) scaleX(0.893) translate(-570.915px, -217.442px) rotate(0.175rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        100% {
+        transform: translateX(-200px) translateY(70px) translateX(130px) translateY(0px) translate(570.915px, 217.442px) rotate(0.087rad) scaleX(0.88) translate(-570.915px, -217.442px) rotate(0.175rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        }
+        @keyframes kf_aurora_2_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 0.875;
+        }
+        25% {
+        animation-timing-function: linear;
+        opacity: 0.898;
+        }
+        50% {
+        animation-timing-function: linear;
+        opacity: 0.945;
+        }
+        75% {
+        animation-timing-function: linear;
+        opacity: 0.989;
+        }
+        100% {
+        opacity: 1;
+        }
+        }
+        #aurora_2 {
+        transform-origin: 0 0;
+        animation:
+        kf_aurora_2_transform_0 2s linear infinite,
+        kf_aurora_2_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_aurora_1_transform_0 {
+        0% {
+        transform: translateX(-220px) translateY(-20px) translateX(-120px) translateY(0px) translate(564.709px, 160.013px) rotate(-0.07rad) scaleX(0.85) translate(-564.709px, -160.013px) rotate(0.122rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        25% {
+        transform: translateX(-220px) translateY(-20px) translateX(-106.875px) translateY(7.719px) translate(564.709px, 160.013px) rotate(-0.062rad) scaleX(0.866) translate(-564.709px, -160.013px) rotate(0.122rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        50% {
+        transform: translateX(-220px) translateY(-20px) translateX(-75px) translateY(16.25px) translate(564.709px, 160.013px) rotate(-0.044rad) scaleX(0.906) translate(-564.709px, -160.013px) rotate(0.122rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        75% {
+        transform: translateX(-220px) translateY(-20px) translateX(-35.625px) translateY(23.156px) translate(564.709px, 160.013px) rotate(-0.021rad) scaleX(0.956) translate(-564.709px, -160.013px) rotate(0.122rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        100% {
+        transform: translateX(-220px) translateY(-20px) translateX(0px) translateY(26px) translate(564.709px, 160.013px) rotate(0rad) scaleX(1) translate(-564.709px, -160.013px) rotate(0.122rad) scaleX(1) scaleY(1) skewX(0rad);
+        }
+        }
+        @keyframes kf_aurora_1_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 1;
+        }
+        25% {
+        animation-timing-function: linear;
+        opacity: 0.923;
+        }
+        50% {
+        animation-timing-function: linear;
+        opacity: 0.788;
+        }
+        75% {
+        animation-timing-function: linear;
+        opacity: 0.658;
+        }
+        100% {
+        opacity: 0.6;
+        }
+        }
+        #aurora_1 {
+        transform-origin: 0 0;
+        animation:
+        kf_aurora_1_transform_0 2s linear infinite,
+        kf_aurora_1_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_aurora_streak_transform_0 {
+        0% {
+        transform: translateX(-120px) translateY(160px) translateX(0px) translateY(20px) translate(460.499px, 139.156px) rotate(0rad) scaleX(1) translate(-460.499px, -139.156px) rotate(0.227rad) scaleX(1) scaleY(1);
+        }
+        25% {
+        transform: translateX(-120px) translateY(160px) translateX(-53.437px) translateY(17.813px) translate(460.499px, 139.156px) rotate(-0.016rad) scaleX(1.074) translate(-460.499px, -139.156px) rotate(0.227rad) scaleX(1) scaleY(1);
+        }
+        50% {
+        transform: translateX(-120px) translateY(160px) translateX(-112.5px) translateY(12.5px) translate(460.499px, 139.156px) rotate(-0.033rad) scaleX(1.156) translate(-460.499px, -139.156px) rotate(0.227rad) scaleX(1) scaleY(1);
+        }
+        75% {
+        transform: translateX(-120px) translateY(160px) translateX(-160.312px) translateY(5.938px) translate(460.499px, 139.156px) rotate(-0.047rad) scaleX(1.223) translate(-460.499px, -139.156px) rotate(0.227rad) scaleX(1) scaleY(1);
+        }
+        100% {
+        transform: translateX(-120px) translateY(160px) translateX(-180px) translateY(0px) translate(460.499px, 139.156px) rotate(-0.052rad) scaleX(1.25) translate(-460.499px, -139.156px) rotate(0.227rad) scaleX(1) scaleY(1);
+        }
+        }
+        @keyframes kf_aurora_streak_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 0.4;
+        }
+        25% {
+        animation-timing-function: linear;
+        opacity: 0.487;
+        }
+        50% {
+        animation-timing-function: linear;
+        opacity: 0.681;
+        }
+        75% {
+        animation-timing-function: linear;
+        opacity: 0.885;
+        }
+        100% {
+        opacity: 1;
+        }
+        }
+        #aurora_streak {
+        transform-origin: 0 0;
+        animation:
+        kf_aurora_streak_transform_0 2s linear infinite,
+        kf_aurora_streak_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_reader_glow_transform_0 {
+        0% {
+        transform: translateX(-50px) translateY(-200px) translate(410px, 150px) scaleX(1) scaleY(1) translate(-410px, -150px);
+        }
+        25% {
+        transform: translateX(-50px) translateY(-200px) translate(410px, 150px) scaleX(1.023) scaleY(1.023) translate(-410px, -150px);
+        }
+        50% {
+        transform: translateX(-50px) translateY(-200px) translate(410px, 150px) scaleX(1.064) scaleY(1.064) translate(-410px, -150px);
+        }
+        75% {
+        transform: translateX(-50px) translateY(-200px) translate(410px, 150px) scaleX(1.103) scaleY(1.103) translate(-410px, -150px);
+        }
+        100% {
+        transform: translateX(-50px) translateY(-200px) translate(410px, 150px) scaleX(1.12) scaleY(1.12) translate(-410px, -150px);
+        }
+        }
+        @keyframes kf_reader_glow_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 1;
+        }
+        25% {
+        animation-timing-function: linear;
+        opacity: 0.954;
+        }
+        50% {
+        animation-timing-function: linear;
+        opacity: 0.869;
+        }
+        75% {
+        animation-timing-function: linear;
+        opacity: 0.787;
+        }
+        100% {
+        opacity: 0.75;
+        }
+        }
+        #reader_glow {
+        transform-origin: 0 0;
+        animation:
+        kf_reader_glow_transform_0 2s linear infinite,
+        kf_reader_glow_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_reader_beam_transform_0 {
+        0% {
+        transform: translateX(210px) translateY(-260px) translate(150px, 380px) scaleX(1) translate(-150px, -380px);
+        }
+        25% {
+        transform: translateX(210px) translateY(-260px) translate(150px, 380px) scaleX(1.034) translate(-150px, -380px);
+        }
+        50% {
+        transform: translateX(210px) translateY(-260px) translate(150px, 380px) scaleX(1.095) translate(-150px, -380px);
+        }
+        75% {
+        transform: translateX(210px) translateY(-260px) translate(150px, 380px) scaleX(1.154) translate(-150px, -380px);
+        }
+        100% {
+        transform: translateX(210px) translateY(-260px) translate(150px, 380px) scaleX(1.18) translate(-150px, -380px);
+        }
+        }
+        @keyframes kf_reader_beam_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 1;
+        }
+        25% {
+        animation-timing-function: linear;
+        opacity: 0.919;
+        }
+        50% {
+        animation-timing-function: linear;
+        opacity: 0.766;
+        }
+        75% {
+        animation-timing-function: linear;
+        opacity: 0.617;
+        }
+        100% {
+        opacity: 0.55;
+        }
+        }
+        #reader_beam {
+        transform-origin: 0 0;
+        animation:
+        kf_reader_beam_transform_0 2s linear infinite,
+        kf_reader_beam_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_dots_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 1;
+        }
+        25% {
+        animation-timing-function: linear;
+        opacity: 0.953;
+        }
+        50% {
+        animation-timing-function: linear;
+        opacity: 0.85;
+        }
+        75% {
+        animation-timing-function: linear;
+        opacity: 0.747;
+        }
+        100% {
+        opacity: 0.7;
+        }
+        }
+        #dots {
+        animation: kf_dots_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_ripple_1_transform_0 {
+        0% {
+        transform: translateX(225px) translateY(-175px) translate(135px, 135px) scaleX(0.667) scaleY(0.667) translate(-135px, -135px);
+        }
+        30% {
+        transform: translateX(225px) translateY(-175px) translate(135px, 135px) scaleX(1.222) scaleY(1.222) translate(-135px, -135px);
+        }
+        100% {
+        transform: translateX(225px) translateY(-175px) translate(135px, 135px) scaleX(2.097) scaleY(2.097) translate(-135px, -135px);
+        }
+        }
+        @keyframes kf_ripple_1_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 0;
+        }
+        30% {
+        animation-timing-function: linear;
+        opacity: 1;
+        }
+        100% {
+        opacity: 0.586;
+        }
+        }
+        #ripple_1 {
+        transform-origin: 0 0;
+        animation:
+        kf_ripple_1_transform_0 2s linear infinite,
+        kf_ripple_1_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_ripple_2_transform_0 {
+        0% {
+        transform: translateX(135px) translateY(-265px) translate(225px, 225px) scaleX(1.627) scaleY(1.627) translate(-225px, -225px);
+        }
+        49% {
+        transform: translateX(135px) translateY(-265px) translate(225px, 225px) scaleX(2) scaleY(2) translate(-225px, -225px);
+        }
+        49.99% {
+        transform: translateX(135px) translateY(-265px) translate(225px, 225px) scaleX(2) scaleY(2) translate(-225px, -225px);
+        }
+        50% {
+        transform: translateX(135px) translateY(-265px) translate(225px, 225px) scaleX(0.4) scaleY(0.4) translate(-225px, -225px);
+        }
+        80% {
+        transform: translateX(135px) translateY(-265px) translate(225px, 225px) scaleX(0.733) scaleY(0.733) translate(-225px, -225px);
+        }
+        100% {
+        transform: translateX(135px) translateY(-265px) translate(225px, 225px) scaleX(0.883) scaleY(0.883) translate(-225px, -225px);
+        }
+        }
+        @keyframes kf_ripple_2_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 0.294;
+        }
+        49% {
+        animation-timing-function: linear;
+        opacity: 0;
+        }
+        50% {
+        animation-timing-function: linear;
+        opacity: 0;
+        }
+        80% {
+        animation-timing-function: linear;
+        opacity: 1;
+        }
+        100% {
+        opacity: 0.882;
+        }
+        }
+        #ripple_2 {
+        transform-origin: 0 0;
+        animation:
+        kf_ripple_2_transform_0 2s linear infinite,
+        kf_ripple_2_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_ripple_3_transform_0 {
+        0% {
+        transform: translateX(45px) translateY(-355px) translate(315px, 315px) scaleX(0.896) scaleY(0.896) translate(-315px, -315px);
+        }
+        99% {
+        transform: translateX(45px) translateY(-355px) translate(315px, 315px) scaleX(1.429) scaleY(1.429) translate(-315px, -315px);
+        }
+        99.99% {
+        transform: translateX(45px) translateY(-355px) translate(315px, 315px) scaleX(1.429) scaleY(1.429) translate(-315px, -315px);
+        }
+        100% {
+        transform: translateX(45px) translateY(-355px) translate(315px, 315px) scaleX(0.286) scaleY(0.286) translate(-315px, -315px);
+        }
+        }
+        @keyframes kf_ripple_3_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 0.588;
+        }
+        99% {
+        animation-timing-function: linear;
+        opacity: 0;
+        }
+        100% {
+        opacity: 0;
+        }
+        }
+        #ripple_3 {
+        transform-origin: 0 0;
+        animation:
+        kf_ripple_3_transform_0 2s linear infinite,
+        kf_ripple_3_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_ripple_4_transform_0 {
+        0% {
+        transform: translateX(-45px) translateY(-445px) translate(405px, 405px) scaleX(0.49) scaleY(0.49) translate(-405px, -405px);
+        }
+        100% {
+        transform: translateX(-45px) translateY(-445px) translate(405px, 405px) scaleX(0.907) scaleY(0.907) translate(-405px, -405px);
+        }
+        }
+        @keyframes kf_ripple_4_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 0.882;
+        }
+        100% {
+        opacity: 0.29;
+        }
+        }
+        #ripple_4 {
+        transform-origin: 0 0;
+        animation:
+        kf_ripple_4_transform_0 2s linear infinite,
+        kf_ripple_4_opacity_0 2s linear infinite;
+        }
+        @keyframes kf_reader_edge_opacity_0 {
+        0% {
+        animation-timing-function: linear;
+        opacity: 1;
+        }
+        25% {
+        animation-timing-function: linear;
+        opacity: 0.953;
+        }
+        50% {
+        animation-timing-function: linear;
+        opacity: 0.85;
+        }
+        75% {
+        animation-timing-function: linear;
+        opacity: 0.747;
+        }
+        100% {
+        opacity: 0.7;
+        }
+        }
+        #reader_edge {
+        animation: kf_reader_edge_opacity_0 2s linear infinite;
+        }
+    </style>
+    <g id="Dark_B2_______" clip-path="url(#clip0_3462_6097)">
+        <rect width="720" height="1280" fill="url(#paint0_linear_3462_6097)"/>
+        <g id="aurora_low" opacity="0.7" filter="url(#filter0_f_3462_6097)" transform="translate(-200 1090) rotate(-10)">
+            <rect width="1100" height="260" rx="130" fill="url(#paint1_linear_3462_6097)"/>
+        </g>
+        <g id="aurora_3" filter="url(#filter1_f_3462_6097)" transform="translate(-260 250) rotate(-5)">
+            <rect width="1240" height="200" rx="100" fill="url(#paint2_linear_3462_6097)"/>
+        </g>
+        <g id="aurora_2" opacity="0.875" filter="url(#filter2_f_3462_6097)" transform="translate(-200 70) rotate(10)">
+            <rect width="1200" height="230" rx="115" fill="url(#paint3_linear_3462_6097)"/>
+        </g>
+        <g id="aurora_1" filter="url(#filter3_f_3462_6097)" transform="translate(-220 -20) rotate(7)">
+            <rect width="1160" height="180" rx="90" fill="url(#paint4_linear_3462_6097)"/>
+        </g>
+        <g id="aurora_streak" opacity="0.4" filter="url(#filter4_f_3462_6097)" transform="translate(-120 160) rotate(13)">
+            <rect width="960" height="64" rx="32" fill="url(#paint5_linear_3462_6097)"/>
+        </g>
+        <g id="reader_glow" filter="url(#filter5_f_3462_6097)" transform="translate(-50 -200)">
+            <ellipse cx="410" cy="150" rx="410" ry="150" id="reader_glow_bg_0" fill="#FF4D6A" fill-opacity="0.5">
+            </ellipse>
+        </g>
+        <g id="reader_beam" filter="url(#filter6_f_3462_6097)" transform="translate(210 -260)">
+            <ellipse cx="150" cy="380" rx="150" ry="380" fill="url(#paint6_linear_3462_6097)"/>
+        </g>
+        <rect id="fade" transform="translate(0 360)" width="720" height="920" fill="url(#paint7_linear_3462_6097)"/>
+        <g id="dots" clip-path="url(#clip1_3462_6097)">
+            <path id="Vector" transform="translate(10 10)" d="M0 0H2V2H0V0ZM24 0H26V2H24V0ZM48 0H50V2H48V0ZM72 0H74V2H72V0ZM96 0H98V2H96V0ZM120 0H122V2H120V0ZM144 0H146V2H144V0ZM168 0H170V2H168V0ZM192 0H194V2H192V0ZM216 0H218V2H216V0ZM240 0H242V2H240V0ZM264 0H266V2H264V0ZM288 0H290V2H288V0ZM312 0H314V2H312V0ZM336 0H338V2H336V0ZM360 0H362V2H360V0ZM384 0H386V2H384V0ZM408 0H410V2H408V0ZM432 0H434V2H432V0ZM456 0H458V2H456V0ZM480 0H482V2H480V0ZM504 0H506V2H504V0ZM528 0H530V2H528V0ZM552 0H554V2H552V0ZM576 0H578V2H576V0ZM600 0H602V2H600V0ZM624 0H626V2H624V0ZM648 0H650V2H648V0ZM672 0H674V2H672V0ZM696 0H698V2H696V0ZM0 24H2V26H0V24ZM24 24H26V26H24V24ZM48 24H50V26H48V24ZM72 24H74V26H72V24ZM96 24H98V26H96V24ZM120 24H122V26H120V24ZM144 24H146V26H144V24ZM168 24H170V26H168V24ZM192 24H194V26H192V24ZM216 24H218V26H216V24ZM240 24H242V26H240V24ZM264 24H266V26H264V24ZM288 24H290V26H288V24ZM312 24H314V26H312V24ZM336 24H338V26H336V24ZM360 24H362V26H360V24ZM384 24H386V26H384V24ZM408 24H410V26H408V24ZM432 24H434V26H432V24ZM456 24H458V26H456V24ZM480 24H482V26H480V24ZM504 24H506V26H504V24ZM528 24H530V26H528V24ZM552 24H554V26H552V24ZM576 24H578V26H576V24ZM600 24H602V26H600V24ZM624 24H626V26H624V24ZM648 24H650V26H648V24ZM672 24H674V26H672V24ZM696 24H698V26H696V24ZM0 48H2V50H0V48ZM24 48H26V50H24V48ZM48 48H50V50H48V48ZM72 48H74V50H72V48ZM96 48H98V50H96V48ZM120 48H122V50H120V48ZM144 48H146V50H144V48ZM168 48H170V50H168V48ZM192 48H194V50H192V48ZM216 48H218V50H216V48ZM240 48H242V50H240V48ZM264 48H266V50H264V48ZM288 48H290V50H288V48ZM312 48H314V50H312V48ZM336 48H338V50H336V48ZM360 48H362V50H360V48ZM384 48H386V50H384V48ZM408 48H410V50H408V48ZM432 48H434V50H432V48ZM456 48H458V50H456V48ZM480 48H482V50H480V48ZM504 48H506V50H504V48ZM528 48H530V50H528V48ZM552 48H554V50H552V48ZM576 48H578V50H576V48ZM600 48H602V50H600V48ZM624 48H626V50H624V48ZM648 48H650V50H648V48ZM672 48H674V50H672V48ZM696 48H698V50H696V48ZM0 72H2V74H0V72ZM24 72H26V74H24V72ZM48 72H50V74H48V72ZM72 72H74V74H72V72ZM96 72H98V74H96V72ZM120 72H122V74H120V72ZM144 72H146V74H144V72ZM168 72H170V74H168V72ZM192 72H194V74H192V72ZM216 72H218V74H216V72ZM240 72H242V74H240V72ZM264 72H266V74H264V72ZM288 72H290V74H288V72ZM312 72H314V74H312V72ZM336 72H338V74H336V72ZM360 72H362V74H360V72ZM384 72H386V74H384V72ZM408 72H410V74H408V72ZM432 72H434V74H432V72ZM456 72H458V74H456V72ZM480 72H482V74H480V72ZM504 72H506V74H504V72ZM528 72H530V74H528V72ZM552 72H554V74H552V72ZM576 72H578V74H576V72ZM600 72H602V74H600V72ZM624 72H626V74H624V72ZM648 72H650V74H648V72ZM672 72H674V74H672V72ZM696 72H698V74H696V72ZM0 96H2V98H0V96ZM24 96H26V98H24V96ZM48 96H50V98H48V96ZM72 96H74V98H72V96ZM96 96H98V98H96V96ZM120 96H122V98H120V96ZM144 96H146V98H144V96ZM168 96H170V98H168V96ZM192 96H194V98H192V96ZM216 96H218V98H216V96ZM240 96H242V98H240V96ZM264 96H266V98H264V96ZM288 96H290V98H288V96ZM312 96H314V98H312V96ZM336 96H338V98H336V96ZM360 96H362V98H360V96ZM384 96H386V98H384V96ZM408 96H410V98H408V96ZM432 96H434V98H432V96ZM456 96H458V98H456V96ZM480 96H482V98H480V96ZM504 96H506V98H504V96ZM528 96H530V98H528V96ZM552 96H554V98H552V96ZM576 96H578V98H576V96ZM600 96H602V98H600V96ZM624 96H626V98H624V96ZM648 96H650V98H648V96ZM672 96H674V98H672V96ZM696 96H698V98H696V96ZM0 120H2V122H0V120ZM24 120H26V122H24V120ZM48 120H50V122H48V120ZM72 120H74V122H72V120ZM96 120H98V122H96V120ZM120 120H122V122H120V120ZM144 120H146V122H144V120ZM168 120H170V122H168V120ZM192 120H194V122H192V120ZM216 120H218V122H216V120ZM240 120H242V122H240V120ZM264 120H266V122H264V120ZM288 120H290V122H288V120ZM312 120H314V122H312V120ZM336 120H338V122H336V120ZM360 120H362V122H360V120ZM384 120H386V122H384V120ZM408 120H410V122H408V120ZM432 120H434V122H432V120ZM456 120H458V122H456V120ZM480 120H482V122H480V120ZM504 120H506V122H504V120ZM528 120H530V122H528V120ZM552 120H554V122H552V120ZM576 120H578V122H576V120ZM600 120H602V122H600V120ZM624 120H626V122H624V120ZM648 120H650V122H648V120ZM672 120H674V122H672V120ZM696 120H698V122H696V120ZM0 144H2V146H0V144ZM24 144H26V146H24V144ZM48 144H50V146H48V144ZM72 144H74V146H72V144ZM96 144H98V146H96V144ZM120 144H122V146H120V144ZM144 144H146V146H144V144ZM168 144H170V146H168V144ZM192 144H194V146H192V144ZM216 144H218V146H216V144ZM240 144H242V146H240V144ZM264 144H266V146H264V144ZM288 144H290V146H288V144ZM312 144H314V146H312V144ZM336 144H338V146H336V144ZM360 144H362V146H360V144ZM384 144H386V146H384V144ZM408 144H410V146H408V144ZM432 144H434V146H432V144ZM456 144H458V146H456V144ZM480 144H482V146H480V144ZM504 144H506V146H504V144ZM528 144H530V146H528V144ZM552 144H554V146H552V144ZM576 144H578V146H576V144ZM600 144H602V146H600V144ZM624 144H626V146H624V144ZM648 144H650V146H648V144ZM672 144H674V146H672V144ZM696 144H698V146H696V144ZM0 168H2V170H0V168ZM24 168H26V170H24V168ZM48 168H50V170H48V168ZM72 168H74V170H72V168ZM96 168H98V170H96V168ZM120 168H122V170H120V168ZM144 168H146V170H144V168ZM168 168H170V170H168V168ZM192 168H194V170H192V168ZM216 168H218V170H216V168ZM240 168H242V170H240V168ZM264 168H266V170H264V168ZM288 168H290V170H288V168ZM312 168H314V170H312V168ZM336 168H338V170H336V168ZM360 168H362V170H360V168ZM384 168H386V170H384V168ZM408 168H410V170H408V168ZM432 168H434V170H432V168ZM456 168H458V170H456V168ZM480 168H482V170H480V168ZM504 168H506V170H504V168ZM528 168H530V170H528V168ZM552 168H554V170H552V168ZM576 168H578V170H576V168ZM600 168H602V170H600V168ZM624 168H626V170H624V168ZM648 168H650V170H648V168ZM672 168H674V170H672V168ZM696 168H698V170H696V168ZM0 192H2V194H0V192ZM24 192H26V194H24V192ZM48 192H50V194H48V192ZM72 192H74V194H72V192ZM96 192H98V194H96V192ZM120 192H122V194H120V192ZM144 192H146V194H144V192ZM168 192H170V194H168V192ZM192 192H194V194H192V192ZM216 192H218V194H216V192ZM240 192H242V194H240V192ZM264 192H266V194H264V192ZM288 192H290V194H288V192ZM312 192H314V194H312V192ZM336 192H338V194H336V192ZM360 192H362V194H360V192ZM384 192H386V194H384V192ZM408 192H410V194H408V192ZM432 192H434V194H432V192ZM456 192H458V194H456V192ZM480 192H482V194H480V192ZM504 192H506V194H504V192ZM528 192H530V194H528V192ZM552 192H554V194H552V192ZM576 192H578V194H576V192ZM600 192H602V194H600V192ZM624 192H626V194H624V192ZM648 192H650V194H648V192ZM672 192H674V194H672V192ZM696 192H698V194H696V192ZM0 216H2V218H0V216ZM24 216H26V218H24V216ZM48 216H50V218H48V216ZM72 216H74V218H72V216ZM96 216H98V218H96V216ZM120 216H122V218H120V216ZM144 216H146V218H144V216ZM168 216H170V218H168V216ZM192 216H194V218H192V216ZM216 216H218V218H216V216ZM240 216H242V218H240V216ZM264 216H266V218H264V216ZM288 216H290V218H288V216ZM312 216H314V218H312V216ZM336 216H338V218H336V216ZM360 216H362V218H360V216ZM384 216H386V218H384V216ZM408 216H410V218H408V216ZM432 216H434V218H432V216ZM456 216H458V218H456V216ZM480 216H482V218H480V216ZM504 216H506V218H504V216ZM528 216H530V218H528V216ZM552 216H554V218H552V216ZM576 216H578V218H576V216ZM600 216H602V218H600V216ZM624 216H626V218H624V216ZM648 216H650V218H648V216ZM672 216H674V218H672V216ZM696 216H698V218H696V216ZM0 240H2V242H0V240ZM24 240H26V242H24V240ZM48 240H50V242H48V240ZM72 240H74V242H72V240ZM96 240H98V242H96V240ZM120 240H122V242H120V240ZM144 240H146V242H144V240ZM168 240H170V242H168V240ZM192 240H194V242H192V240ZM216 240H218V242H216V240ZM240 240H242V242H240V240ZM264 240H266V242H264V240ZM288 240H290V242H288V240ZM312 240H314V242H312V240ZM336 240H338V242H336V240ZM360 240H362V242H360V240ZM384 240H386V242H384V240ZM408 240H410V242H408V240ZM432 240H434V242H432V240ZM456 240H458V242H456V240ZM480 240H482V242H480V240ZM504 240H506V242H504V240ZM528 240H530V242H528V240ZM552 240H554V242H552V240ZM576 240H578V242H576V240ZM600 240H602V242H600V240ZM624 240H626V242H624V240ZM648 240H650V242H648V240ZM672 240H674V242H672V240ZM696 240H698V242H696V240ZM0 264H2V266H0V264ZM24 264H26V266H24V264ZM48 264H50V266H48V264ZM72 264H74V266H72V264ZM96 264H98V266H96V264ZM120 264H122V266H120V264ZM144 264H146V266H144V264ZM168 264H170V266H168V264ZM192 264H194V266H192V264ZM216 264H218V266H216V264ZM240 264H242V266H240V264ZM264 264H266V266H264V264ZM288 264H290V266H288V264ZM312 264H314V266H312V264ZM336 264H338V266H336V264ZM360 264H362V266H360V264ZM384 264H386V266H384V264ZM408 264H410V266H408V264ZM432 264H434V266H432V264ZM456 264H458V266H456V264ZM480 264H482V266H480V264ZM504 264H506V266H504V264ZM528 264H530V266H528V264ZM552 264H554V266H552V264ZM576 264H578V266H576V264ZM600 264H602V266H600V264ZM624 264H626V266H624V264ZM648 264H650V266H648V264ZM672 264H674V266H672V264ZM696 264H698V266H696V264ZM0 288H2V290H0V288ZM24 288H26V290H24V288ZM48 288H50V290H48V288ZM72 288H74V290H72V288ZM96 288H98V290H96V288ZM120 288H122V290H120V288ZM144 288H146V290H144V288ZM168 288H170V290H168V288ZM192 288H194V290H192V288ZM216 288H218V290H216V288ZM240 288H242V290H240V288ZM264 288H266V290H264V288ZM288 288H290V290H288V288ZM312 288H314V290H312V288ZM336 288H338V290H336V288ZM360 288H362V290H360V288ZM384 288H386V290H384V288ZM408 288H410V290H408V288ZM432 288H434V290H432V288ZM456 288H458V290H456V288ZM480 288H482V290H480V288ZM504 288H506V290H504V288ZM528 288H530V290H528V288ZM552 288H554V290H552V288ZM576 288H578V290H576V288ZM600 288H602V290H600V288ZM624 288H626V290H624V288ZM648 288H650V290H648V288ZM672 288H674V290H672V288ZM696 288H698V290H696V288ZM0 312H2V314H0V312ZM24 312H26V314H24V312ZM48 312H50V314H48V312ZM72 312H74V314H72V312ZM96 312H98V314H96V312ZM120 312H122V314H120V312ZM144 312H146V314H144V312ZM168 312H170V314H168V312ZM192 312H194V314H192V312ZM216 312H218V314H216V312ZM240 312H242V314H240V312ZM264 312H266V314H264V312ZM288 312H290V314H288V312ZM312 312H314V314H312V312ZM336 312H338V314H336V312ZM360 312H362V314H360V312ZM384 312H386V314H384V312ZM408 312H410V314H408V312ZM432 312H434V314H432V312ZM456 312H458V314H456V312ZM480 312H482V314H480V312ZM504 312H506V314H504V312ZM528 312H530V314H528V312ZM552 312H554V314H552V312ZM576 312H578V314H576V312ZM600 312H602V314H600V312ZM624 312H626V314H624V312ZM648 312H650V314H648V312ZM672 312H674V314H672V312ZM696 312H698V314H696V312ZM0 336H2V338H0V336ZM24 336H26V338H24V336ZM48 336H50V338H48V336ZM72 336H74V338H72V336ZM96 336H98V338H96V336ZM120 336H122V338H120V336ZM144 336H146V338H144V336ZM168 336H170V338H168V336ZM192 336H194V338H192V336ZM216 336H218V338H216V336ZM240 336H242V338H240V336ZM264 336H266V338H264V336ZM288 336H290V338H288V336ZM312 336H314V338H312V336ZM336 336H338V338H336V336ZM360 336H362V338H360V336ZM384 336H386V338H384V336ZM408 336H410V338H408V336ZM432 336H434V338H432V336ZM456 336H458V338H456V336ZM480 336H482V338H480V336ZM504 336H506V338H504V336ZM528 336H530V338H528V336ZM552 336H554V338H552V336ZM576 336H578V338H576V336ZM600 336H602V338H600V336ZM624 336H626V338H624V336ZM648 336H650V338H648V336ZM672 336H674V338H672V336ZM696 336H698V338H696V336ZM0 360H2V362H0V360ZM24 360H26V362H24V360ZM48 360H50V362H48V360ZM72 360H74V362H72V360ZM96 360H98V362H96V360ZM120 360H122V362H120V360ZM144 360H146V362H144V360ZM168 360H170V362H168V360ZM192 360H194V362H192V360ZM216 360H218V362H216V360ZM240 360H242V362H240V360ZM264 360H266V362H264V360ZM288 360H290V362H288V360ZM312 360H314V362H312V360ZM336 360H338V362H336V360ZM360 360H362V362H360V360ZM384 360H386V362H384V360ZM408 360H410V362H408V360ZM432 360H434V362H432V360ZM456 360H458V362H456V360ZM480 360H482V362H480V360ZM504 360H506V362H504V360ZM528 360H530V362H528V360ZM552 360H554V362H552V360ZM576 360H578V362H576V360ZM600 360H602V362H600V360ZM624 360H626V362H624V360ZM648 360H650V362H648V360ZM672 360H674V362H672V360ZM696 360H698V362H696V360ZM0 384H2V386H0V384ZM24 384H26V386H24V384ZM48 384H50V386H48V384ZM72 384H74V386H72V384ZM96 384H98V386H96V384ZM120 384H122V386H120V384ZM144 384H146V386H144V384ZM168 384H170V386H168V384ZM192 384H194V386H192V384ZM216 384H218V386H216V384ZM240 384H242V386H240V384ZM264 384H266V386H264V384ZM288 384H290V386H288V384ZM312 384H314V386H312V384ZM336 384H338V386H336V384ZM360 384H362V386H360V384ZM384 384H386V386H384V384ZM408 384H410V386H408V384ZM432 384H434V386H432V384ZM456 384H458V386H456V384ZM480 384H482V386H480V384ZM504 384H506V386H504V384ZM528 384H530V386H528V384ZM552 384H554V386H552V384ZM576 384H578V386H576V384ZM600 384H602V386H600V384ZM624 384H626V386H624V384ZM648 384H650V386H648V384ZM672 384H674V386H672V384ZM696 384H698V386H696V384ZM0 408H2V410H0V408ZM24 408H26V410H24V408ZM48 408H50V410H48V408ZM72 408H74V410H72V408ZM96 408H98V410H96V408ZM120 408H122V410H120V408ZM144 408H146V410H144V408ZM168 408H170V410H168V408ZM192 408H194V410H192V408ZM216 408H218V410H216V408ZM240 408H242V410H240V408ZM264 408H266V410H264V408ZM288 408H290V410H288V408ZM312 408H314V410H312V408ZM336 408H338V410H336V408ZM360 408H362V410H360V408ZM384 408H386V410H384V408ZM408 408H410V410H408V408ZM432 408H434V410H432V408ZM456 408H458V410H456V408ZM480 408H482V410H480V408ZM504 408H506V410H504V408ZM528 408H530V410H528V408ZM552 408H554V410H552V408ZM576 408H578V410H576V408ZM600 408H602V410H600V408ZM624 408H626V410H624V408ZM648 408H650V410H648V408ZM672 408H674V410H672V408ZM696 408H698V410H696V408ZM0 432H2V434H0V432ZM24 432H26V434H24V432ZM48 432H50V434H48V432ZM72 432H74V434H72V432ZM96 432H98V434H96V432ZM120 432H122V434H120V432ZM144 432H146V434H144V432ZM168 432H170V434H168V432ZM192 432H194V434H192V432ZM216 432H218V434H216V432ZM240 432H242V434H240V432ZM264 432H266V434H264V432ZM288 432H290V434H288V432ZM312 432H314V434H312V432ZM336 432H338V434H336V432ZM360 432H362V434H360V432ZM384 432H386V434H384V432ZM408 432H410V434H408V432ZM432 432H434V434H432V432ZM456 432H458V434H456V432ZM480 432H482V434H480V432ZM504 432H506V434H504V432ZM528 432H530V434H528V432ZM552 432H554V434H552V432ZM576 432H578V434H576V432ZM600 432H602V434H600V432ZM624 432H626V434H624V432ZM648 432H650V434H648V432ZM672 432H674V434H672V432ZM696 432H698V434H696V432ZM0 456H2V458H0V456ZM24 456H26V458H24V456ZM48 456H50V458H48V456ZM72 456H74V458H72V456ZM96 456H98V458H96V456ZM120 456H122V458H120V456ZM144 456H146V458H144V456ZM168 456H170V458H168V456ZM192 456H194V458H192V456ZM216 456H218V458H216V456ZM240 456H242V458H240V456ZM264 456H266V458H264V456ZM288 456H290V458H288V456ZM312 456H314V458H312V456ZM336 456H338V458H336V456ZM360 456H362V458H360V456ZM384 456H386V458H384V456ZM408 456H410V458H408V456ZM432 456H434V458H432V456ZM456 456H458V458H456V456ZM480 456H482V458H480V456ZM504 456H506V458H504V456ZM528 456H530V458H528V456ZM552 456H554V458H552V456ZM576 456H578V458H576V456ZM600 456H602V458H600V456ZM624 456H626V458H624V456ZM648 456H650V458H648V456ZM672 456H674V458H672V456ZM696 456H698V458H696V456Z" fill="url(#paint8_radial_3462_6097)"/>
+        </g>
+        <circle id="ripple_1" opacity="0" transform="translate(225 -175)" cx="135" cy="135" r="134.663" stroke="#FFA3B3" stroke-opacity="0.6" stroke-width="0.675"/>
+        <circle id="ripple_2" opacity="0.294118" transform="translate(135 -265)" cx="225" cy="225" r="224.438" stroke="#FFA3B3" stroke-opacity="0.6" stroke-width="1.125"/>
+        <circle id="ripple_3" opacity="0.588235" transform="translate(45 -355)" cx="315" cy="315" r="314.212" stroke="#FFA3B3" stroke-opacity="0.6" stroke-width="1.575"/>
+        <circle id="ripple_4" opacity="0.882353" transform="translate(-45 -445)" cx="405" cy="405" r="403.987" stroke="#FFA3B3" stroke-opacity="0.6" stroke-width="2.025"/>
+        <g id="reader_edge" filter="url(#filter7_d_3462_6097)">
+            <rect width="720" height="3" fill="url(#paint9_linear_3462_6097)"/>
+        </g>
+        <g id="grain" filter="url(#filter8_n_3462_6097)">
+            <rect width="720" height="1280" id="grain_bg_0" fill="black" fill-opacity="0.14">
+            </rect>
+        </g>
+    </g>
+    <defs>
+        <filter id="filter0_f_3462_6097" x="-182.808" y="-326.457" width="1465.62" height="912.913" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+            <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+            <feGaussianBlur stdDeviation="70" result="effect1_foregroundBlur_3462_6097"/>
+        </filter>
+        <filter id="filter1_f_3462_6097" x="-103.077" y="-120.246" width="1446.15" height="440.492" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+            <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+            <feGaussianBlur stdDeviation="58" result="effect1_foregroundBlur_3462_6097"/>
+        </filter>
+        <filter id="filter2_f_3462_6097" x="-129.457" y="-295.336" width="1458.91" height="820.673" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+            <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+            <feGaussianBlur stdDeviation="48" result="effect1_foregroundBlur_3462_6097"/>
+        </filter>
+        <filter id="filter3_f_3462_6097" x="-105.386" y="-157.288" width="1370.77" height="494.577" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+            <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+            <feGaussianBlur stdDeviation="42" result="effect1_foregroundBlur_3462_6097"/>
+        </filter>
+        <filter id="filter4_f_3462_6097" x="-73.5485" y="-269.939" width="1107.1" height="603.878" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+            <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+            <feGaussianBlur stdDeviation="28" result="effect1_foregroundBlur_3462_6097"/>
+        </filter>
+        <filter id="filter5_f_3462_6097" x="-100" y="-100" width="1020" height="500" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+            <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+            <feGaussianBlur stdDeviation="50" result="effect1_foregroundBlur_3462_6097"/>
+        </filter>
+        <filter id="filter6_f_3462_6097" x="-90" y="-90" width="480" height="940" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+            <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+            <feGaussianBlur stdDeviation="45" result="effect1_foregroundBlur_3462_6097"/>
+        </filter>
+        <filter id="filter7_d_3462_6097" x="-30" y="-30" width="780" height="63" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+            <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+            <feMorphology radius="2" operator="dilate" in="SourceAlpha" result="effect1_dropShadow_3462_6097"/>
+            <feOffset/>
+            <feGaussianBlur stdDeviation="14"/>
+            <feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.541176 0 0 0 0 0.239216 0 0 0 1 0"/>
+            <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_3462_6097"/>
+            <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_3462_6097" result="shape"/>
+        </filter>
+        <filter id="filter8_n_3462_6097" x="0" y="0" width="720" height="1280" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+            <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+            <feTurbulence type="fractalNoise" baseFrequency="1 1" stitchTiles="stitch" numOctaves="3" result="noise" seed="0" />
+            <feColorMatrix in="noise" type="luminanceToAlpha" result="alphaNoise" />
+            <feComponentTransfer in="alphaNoise" result="coloredNoise1">
+                <feFuncA type="discrete" tableValues="0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 "/>
+            </feComponentTransfer>
+            <feComposite operator="in" in2="shape" in="coloredNoise1" result="noise1Clipped" />
+            <feFlood flood-color="rgba(255, 255, 255, 0.22)" result="color1Flood" />
+            <feComposite operator="in" in2="noise1Clipped" in="color1Flood" result="color1" />
+            <feMerge result="effect1_noise_3462_6097">
+                <feMergeNode in="shape" />
+                <feMergeNode in="color1" />
+            </feMerge>
+        </filter>
+        <linearGradient id="paint0_linear_3462_6097" x1="360" y1="0" x2="360" y2="1280" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#071334"/>
+            <stop offset="0.42" stop-color="#020611"/>
+            <stop offset="1" stop-color="#010208"/>
+        </linearGradient>
+        <linearGradient id="paint1_linear_3462_6097" x1="0" y1="130" x2="1100" y2="130" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#FF2D55" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#FF2D55" stop-opacity="0.26"/>
+            <stop offset="1" stop-color="#FF2D55" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="paint2_linear_3462_6097" x1="0" y1="100" x2="1240" y2="100" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#A21CAF" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#A21CAF" stop-opacity="0.75"/>
+            <stop offset="1" stop-color="#A21CAF" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="paint3_linear_3462_6097" x1="0" y1="115" x2="1200" y2="115" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#FF2D55" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#FF2D55"/>
+            <stop offset="1" stop-color="#FF2D55" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="paint4_linear_3462_6097" x1="0" y1="90" x2="1160" y2="90" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#FF5C7A" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#FF5C7A" stop-opacity="0.6"/>
+            <stop offset="1" stop-color="#FF5C7A" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="paint5_linear_3462_6097" x1="0" y1="32" x2="960" y2="32" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#FFA3B3" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#FFA3B3" stop-opacity="0.5"/>
+            <stop offset="1" stop-color="#FFA3B3" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="paint6_linear_3462_6097" x1="150" y1="0" x2="150" y2="760" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#FFA3B3" stop-opacity="0.32"/>
+            <stop offset="1" stop-color="#FFA3B3" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="paint7_linear_3462_6097" x1="360" y1="0" x2="360" y2="920" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#010208" stop-opacity="0"/>
+            <stop offset="0.42" stop-color="#010208" stop-opacity="0.82"/>
+            <stop offset="1" stop-color="#010208" stop-opacity="0.5"/>
+        </linearGradient>
+        <radialGradient id="paint8_radial_3462_6097" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(349) scale(349 458)">
+            <stop stop-color="white" stop-opacity="0.2"/>
+            <stop offset="0.6" stop-color="white" stop-opacity="0.06"/>
+            <stop offset="1" stop-color="white" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="paint9_linear_3462_6097" x1="0" y1="1.5" x2="720" y2="1.5" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#FFA3B3" stop-opacity="0"/>
+            <stop offset="0.25" stop-color="#FFA3B3" stop-opacity="0.85"/>
+            <stop offset="0.5" stop-color="white"/>
+            <stop offset="0.75" stop-color="#FFA3B3" stop-opacity="0.85"/>
+            <stop offset="1" stop-color="#FFA3B3" stop-opacity="0"/>
+        </linearGradient>
+        <clipPath id="clip0_3462_6097">
+            <rect width="720" height="1280" fill="white"/>
+        </clipPath>
+        <clipPath id="clip1_3462_6097">
+            <rect width="720" height="470" fill="white"/>
+        </clipPath>
+    </defs>
+</svg>

@@ -1,0 +1,61 @@
+<svg width="160" height="160" viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <style>
+        @keyframes kf_icon_arrow-up_transform_0 {
+        0% {
+        animation-timing-function: ease-in-out;
+        transform: translateY(0px);
+        }
+        10% {
+        animation-timing-function: ease-in-out;
+        transform: translateY(-7px);
+        }
+        20% {
+        animation-timing-function: ease-in-out;
+        transform: translateY(0px);
+        }
+        30% {
+        animation-timing-function: ease-in-out;
+        transform: translateY(-7px);
+        }
+        40% {
+        animation-timing-function: ease-in-out;
+        transform: translateY(0px);
+        }
+        50% {
+        animation-timing-function: ease-in-out;
+        transform: translateY(-7px);
+        }
+        60% {
+        animation-timing-function: ease-in-out;
+        transform: translateY(0px);
+        }
+        70% {
+        animation-timing-function: ease-in-out;
+        transform: translateY(-7px);
+        }
+        80% {
+        animation-timing-function: ease-in-out;
+        transform: translateY(0px);
+        }
+        90% {
+        animation-timing-function: ease-in-out;
+        transform: translateY(-7px);
+        }
+        100% {
+        transform: translateY(0px);
+        }
+        }
+        #icon_arrow-up {
+        transform-origin: 0 0;
+        animation: kf_icon_arrow-up_transform_0 8s linear infinite;
+        }
+    </style>
+    <g id="icon_arrow-up" clip-path="url(#clip0_3462_6114)">
+        <path id="Vector" transform="translate(43.334 36.6666)" d="M36.6667 90V0M73.3333 36.6667L36.6667 0L0 36.6667" stroke="white" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <defs>
+        <clipPath id="clip0_3462_6114">
+            <rect width="160" height="160" fill="white"/>
+        </clipPath>
+    </defs>
+</svg>

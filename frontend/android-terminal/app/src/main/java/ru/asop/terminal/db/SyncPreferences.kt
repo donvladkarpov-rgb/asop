@@ -19,6 +19,7 @@ class SyncPreferences(private val context: Context) {
         private val KEY_CURRENT_SESSION_ID = stringPreferencesKey("current_session_id")
         private val KEY_SYNC_ENABLED = booleanPreferencesKey("sync_enabled")
         private val KEY_TERMINAL_ID = stringPreferencesKey("terminal_id")
+        private val KEY_TERMINAL_NUMBER = stringPreferencesKey("terminal_number")
         private val KEY_CARRIER_ID = stringPreferencesKey("carrier_id")
         private val KEY_REGION_ID = stringPreferencesKey("region_id")
         private val KEY_TIMEZONE = stringPreferencesKey("timezone")
@@ -67,6 +68,11 @@ class SyncPreferences(private val context: Context) {
 
     val terminalId: Flow<String?> = context.syncDataStore.data.map { prefs ->
         prefs[KEY_TERMINAL_ID]
+    }
+
+    /** Инвентарный номер терминала — для шапки сценариев «Сияние Pro». */
+    val terminalNumber: Flow<String?> = context.syncDataStore.data.map { prefs ->
+        prefs[KEY_TERMINAL_NUMBER]
     }
 
     val carrierId: Flow<String?> = context.syncDataStore.data.map { prefs ->
@@ -161,6 +167,13 @@ class SyncPreferences(private val context: Context) {
     suspend fun setTerminalId(id: String) {
         context.syncDataStore.edit { prefs ->
             prefs[KEY_TERMINAL_ID] = id
+        }
+    }
+
+    suspend fun setTerminalNumber(number: String?) {
+        context.syncDataStore.edit { prefs ->
+            if (number != null) prefs[KEY_TERMINAL_NUMBER] = number
+            else prefs.remove(KEY_TERMINAL_NUMBER)
         }
     }
 

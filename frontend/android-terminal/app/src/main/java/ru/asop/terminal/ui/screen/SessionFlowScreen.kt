@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Contactless
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -148,6 +149,27 @@ fun SessionFlowScreen(
         }
     }
 
+    if (state.kind == SessionFlowViewModel.FlowKind.TAP_PASSENGER ||
+        state.kind == SessionFlowViewModel.FlowKind.OPEN_TRIP ||
+        state.kind == SessionFlowViewModel.FlowKind.CLOSE_TRIP
+    ) {
+        ru.asop.terminal.ui.siyanie.SiyanieTheme {
+            if (state.kind == SessionFlowViewModel.FlowKind.TAP_PASSENGER) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    extraChildren?.invoke(state)
+                }
+            } else {
+                ru.asop.terminal.ui.siyanie.SiyanieDriverFlow(
+                    state = state,
+                    viewModel = viewModel,
+                    onExit = onConfirmedNavigateBack,
+                    onConfirm = { onConfirm(viewModel) }
+                )
+            }
+        }
+        return
+    }
+
     Scaffold(
         topBar = { OmegaTopAppBar(title = title, onBackClick = onConfirmedNavigateBack) },
         containerColor = OmegaColors.Background
@@ -163,16 +185,26 @@ fun SessionFlowScreen(
                 extraChildren?.invoke(state)
             }
         } else {
+            // Кнопки держим в фиксированной нижней зоне: на 720×1280 контент
+            // (подсказка + карточка NFC + баннеры) выше экрана, и раньше кнопка
+            // «Закрыть смену» уезжала за нижнюю границу — до неё нельзя было добраться.
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(OmegaColors.Background)
                     .padding(padding)
-                    .padding(horizontal = 16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Spacer(Modifier.height(4.dp))
+                val submitting = state.submitState == SessionFlowViewModel.SubmitState.SUBMITTING
+                val disabled = submitting || state.cardStep != SessionFlowViewModel.CardStep.AUTH_OK
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 16.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Spacer(Modifier.height(4.dp))
 
                 val closeHint = when (state.kind) {
                     SessionFlowViewModel.FlowKind.CLOSE_SHIFT ->
@@ -197,28 +229,33 @@ fun SessionFlowScreen(
                 // Optional extra widgets
                 extraChildren?.invoke(state)
 
-                // Step 2 — confirm
-                val submitting = state.submitState == SessionFlowViewModel.SubmitState.SUBMITTING
-                val disabled = submitting || state.cardStep != SessionFlowViewModel.CardStep.AUTH_OK
-
                 if (state.infoMessage != null) {
                     StatusBanner(text = state.infoMessage!!, kind = BannerKind.Success)
                 }
                 if (state.errorMessage != null && state.submitState == SessionFlowViewModel.SubmitState.FAILED) {
                     StatusBanner(text = state.errorMessage!!, kind = BannerKind.Error)
                 }
+                Spacer(Modifier.height(8.dp))
+                }   // scrollable content
 
-                OmegaButton(
-                    text = if (submitting) "Отправка…" else confirmLabel,
-                    onClick = { onConfirm(viewModel) },
-                    enabled = !disabled,
-                    loading = submitting
-                )
-                OmegaOutlinedButton(
-                    text = "Отмена",
-                    onClick = onConfirmedNavigateBack
-                )
-                Spacer(Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 8.dp, bottom = 16.dp)
+                ) {
+                    OmegaButton(
+                        text = if (submitting) "Отправка…" else confirmLabel,
+                        onClick = { onConfirm(viewModel) },
+                        enabled = !disabled,
+                        loading = submitting
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OmegaOutlinedButton(
+                        text = "Отмена",
+                        onClick = onConfirmedNavigateBack
+                    )
+                }
             }
         }
     }
@@ -256,7 +293,24 @@ private fun TapStatusCard(state: SessionFlowViewModel.State) {
                 }
                 TapCardPrompt(
                     title = title,
-                    subtitle = subtitle
+                    subtitle = subtitle,
+                    icon = {
+                        // Компактная эмблема вместо большой иллюстрации: на 720×1280
+                        // картинка 180dp выталкивала кнопку подтверждения за экран.
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .background(OmegaColors.Primary, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Contactless,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
+                    }
                 )
             } else {
                 Box(

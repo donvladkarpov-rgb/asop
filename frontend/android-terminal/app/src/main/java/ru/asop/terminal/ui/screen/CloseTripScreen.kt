@@ -20,8 +20,8 @@ fun CloseTripScreen(
 
     SessionFlowScreen(
         initialKind = SessionFlowViewModel.FlowKind.CLOSE_TRIP,
-        title = "Закрыть рейс",
-        confirmLabel = "Закрыть рейс",
+        title = "Закрытие маршрута",
+        confirmLabel = "Закрыть маршрут",
         onConfirmedNavigateBack = onConfirmed,
         onConfirm = { it.confirmCloseTrip() }
     )

@@ -160,6 +160,7 @@ class TerminalViewModel @Inject constructor(
                     localStateResetter.reset()
                 }
                 syncPreferences.setTerminalId(terminal.id)
+                syncPreferences.setTerminalNumber(terminal.terminalNumber)
                 syncPreferences.setCarrierId(carrierId)
                 syncPreferences.setRegionId(regionId)
                 syncPreferences.setTimezone(timezone)
