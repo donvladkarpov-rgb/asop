@@ -818,6 +818,34 @@ px/2 из макета. Реальное устройство рапортует
 `SyncWorker.MAX_RETRIES = 5` рубит события в `FAILED` при «сети нет, но Wi-Fi подключён»,
 нет реанимации `FAILED → PENDING`, нет батч-эндпоинта и purge.
 
+### Регистрация терминала и офлайн (фикс 2026-12-13)
+
+Критический баг: после перезагрузки терминал «терял регистрацию», а карты переставали работать.
+
+Причина — `TerminalViewModel.loadTerminal()` вызывался на старте (Wi-Fi ещё не поднялся) и в
+`catch (Exception)` делал `syncPreferences.clearTerminalId()`. Дальше цепочка: `terminal_id` пуст →
+Welcome показывает «Требуется настройка» → регистрация идёт с `wipeLocalState = true` →
+`LocalStateResetter` чистит `terminal_keys` и `reference_rows` → карты не идентифицируются.
+
+Правила, которые теперь действуют (не ломать):
+
+- `loadTerminal()` — **только чтение**. Сетевые ошибки (`ConnectException`, timeout, TLS) не трогают
+  регистрацию: состояние `UiState.Error("Нет связи с сервером — работаем с локальными данными")`,
+  приложение продолжает работать офлайн.
+- HTTP 404 от terminal-service — тоже **без автосброса**: `UiState.Error("Терминал не найден на
+  сервере — при необходимости перерегистрируйте его")`. Решение о перерегистрации принимает оператор.
+- `registerTerminal(wipeLocalState = true)` чистит локальную базу **только если терминал уже был
+  зарегистрирован** (`savedTerminalId != null`). Первичная регистрация не может снести
+  `terminal_keys`/справочники.
+
+Диагностика, если симптом вернётся: `strings /data/data/ru.asop.terminal/files/datastore/sync_preferences.preferences_pb
+| grep terminal_id` — если ключа нет, значит его опять кто-то стёр (искать вызовы `clearTerminalId()`).
+
+Инфраструктурное: при `docker compose up` Kafka может упасть с `KeeperException$NodeExistsException`
+(висячий ephemeral-узел в ZooKeeper после ребута) — лечится `docker compose restart zookeeper` и
+повторным `up -d`. Если `crypto-service` стартовал раньше Kafka, его `CertCommandConsumer` сдаётся
+(«Kafka not reachable … listener will not start») — нужен `restart crypto-service`.
+
 ## Терминальные профили (промпт 021)
 
 Конфигурируемые интервалы Android-воркеров через справочник `ASOP_TERMINAL_PROFILES`, доставляемый дельтой/полной выкачкой (как `asop_keys`/`audit_services`).

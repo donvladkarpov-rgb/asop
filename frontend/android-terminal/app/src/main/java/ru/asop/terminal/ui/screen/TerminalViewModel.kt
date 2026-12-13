@@ -156,7 +156,11 @@ class TerminalViewModel @Inject constructor(
                 val terminal = registerResponse.terminal
                 // Повторная регистрация = терминал начинает заново: сносим локальную базу
                 // и все воркеры (сервер уже ответил, значит данные не потеряются из-за сбоя сети).
-                if (wipeLocalState) {
+                // Сбрасываем локальную базу ТОЛЬКО при явной перерегистрации уже
+                // зарегистрированного терминала (drawer → «Регистрация» с подтверждением).
+                // Первичная регистрация (savedTerminalId == null) чистить нечего, а главное —
+                // нельзя сносить terminal_keys/справочники, иначе карты перестанут работать.
+                if (wipeLocalState && savedTerminalId != null) {
                     localStateResetter.reset()
                 }
                 syncPreferences.setTerminalId(terminal.id)
@@ -173,6 +177,17 @@ class TerminalViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Загрузка терминала с сервера — ТОЛЬКО чтение.
+     *
+     * ВАЖНО (баг 2026-12-13): раньше любая ошибка (в т.ч. ConnectException/timeout, когда
+     * Wi-Fi после перезагрузки ещё не поднялся) и HTTP 404 вызывали clearTerminalId().
+     * Из-за этого терминал «терял регистрацию» при каждом ребуте: приложение показывало
+     * «Требуется настройка», оператор перерегистрировал терминал с wipeLocalState=true,
+     * LocalStateResetter сносил terminal_keys и справочники — и карты переставали
+     * идентифицироваться. Теперь регистрацию НЕ стираем никогда: сетевые ошибки —
+     * работаем на локальных данных, 404 — явная ошибка «перерегистрируйте вручную».
+     */
     fun loadTerminal(id: String) {
         viewModelScope.launch {
             try {
@@ -181,17 +196,19 @@ class TerminalViewModel @Inject constructor(
                 _state.value = UiState.Registered(response)
             } catch (e: retrofit2.HttpException) {
                 if (e.code() == 404) {
-                    syncPreferences.clearTerminalId()
-                    _terminalInfo.value = null
-                    _state.value = UiState.Idle
+                    // Терминал не найден на сервере (например, БД пересоздана). Регистрацию
+                    // не сбрасываем: данные офлайн-очереди и ключи карт должны пережить это,
+                    // решение о перерегистрации принимает оператор.
+                    _state.value = UiState.Error(
+                        "Терминал не найден на сервере — при необходимости перерегистрируйте его"
+                    )
                 } else {
                     _state.value = UiState.Error(e.message ?: "Ошибка загрузки данных")
                 }
             } catch (e: Exception) {
-                // End of input / JsonDataException — пустой ответ от сервера
-                syncPreferences.clearTerminalId()
-                _terminalInfo.value = null
-                _state.value = UiState.Idle
+                // Сеть недоступна на старте (Wi-Fi ещё не подключился) — это нормальный
+                // офлайн-режим, регистрацию и локальные данные не трогаем.
+                _state.value = UiState.Error("Нет связи с сервером — работаем с локальными данными")
             }
         }
     }
