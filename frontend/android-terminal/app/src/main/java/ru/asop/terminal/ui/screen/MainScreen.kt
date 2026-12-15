@@ -61,6 +61,8 @@ fun MainScreen(
     val context = LocalContext.current
     val syncPreferences = remember { SyncPreferences(context) }
     val gpsEnabled by syncPreferences.gpsEnabled.collectAsState(initial = true)
+    // Кэш инвентарного номера: показываем карточку «Терминал» и без связи с сервером.
+    val cachedTerminalNumber by syncPreferences.terminalNumber.collectAsState(initial = null)
     LaunchedEffect(gpsEnabled) {
         if (gpsEnabled) GpsTrackingService.start(context)
         else GpsTrackingService.stop(context)
@@ -239,11 +241,18 @@ fun MainScreen(
                     }
                 } ?: run {
                     if (terminalState is TerminalViewModel.UiState.Error) {
-                        OmegaCard {
+                        // Офлайн после перезагрузки: сервер недоступен, но терминал
+                        // зарегистрирован — показываем локальные данные вместо ошибки.
+                        OmegaCard(title = "Терминал") {
+                            InfoRow("Регион", regionLabel)
+                            InfoRow("Перевозчик", carrierLabel)
+                            InfoRow("Серийный номер", terminalViewModel.androidId)
+                            cachedTerminalNumber?.let { InfoRow("Инвентарный №", it) }
+                            Spacer(Modifier.height(10.dp))
                             Text(
                                 text = (terminalState as TerminalViewModel.UiState.Error).message,
-                                color = OmegaColors.Error,
-                                style = MaterialTheme.typography.bodyMedium
+                                color = OmegaColors.InkMuted,
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                     } else {
@@ -291,6 +300,8 @@ private fun GpsTrackingCard() {
     val context = LocalContext.current
     val syncPreferences = remember { SyncPreferences(context) }
     val gpsEnabled by syncPreferences.gpsEnabled.collectAsState(initial = true)
+    // Кэш инвентарного номера: показываем карточку «Терминал» и без связи с сервером.
+    val cachedTerminalNumber by syncPreferences.terminalNumber.collectAsState(initial = null)
     val coroutineScope = rememberCoroutineScope()
     OmegaCard {
         Row(

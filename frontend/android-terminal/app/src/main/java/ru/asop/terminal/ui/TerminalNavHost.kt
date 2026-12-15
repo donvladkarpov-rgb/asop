@@ -339,13 +339,25 @@ fun TerminalNavHost() {
                     )
                 }
                 composable("card-activation") {
+                    // Активация (регистрация) карты — единственная операция, которой
+                    // интернет обязателен: сервер подписывает identity и регистрирует карту,
+                    // только потом данные доезжают до терминала дельтой.
+                    val online = rememberIsOnline()
                     RequireTerminalRegistration(
-                        isRegistered = terminalId != null,
-                        onNavigateToCertificate = {
-                            navController.navigate("provisioning") {
-                                popUpTo(0) { inclusive = true }
+                        isRegistered = terminalId != null && online,
+                        onNavigateToCertificate = if (terminalId == null) {
+                            {
+                                navController.navigate("provisioning") {
+                                    popUpTo(0) { inclusive = true }
+                                }
                             }
-                        }
+                        } else null,
+                        title = if (terminalId == null) "Терминал не зарегистрирован"
+                                else "Нет подключения к интернету",
+                        message = if (terminalId == null)
+                            "Для выполнения этой операции необходимо зарегистрировать терминал.\n\nНажмите кнопку ниже, чтобы перейти к настройке сертификата и пройти регистрацию."
+                        else
+                            "Активация карты возможна только при подключении к интернету.\n\nПодключите Wi-Fi — экран откроется автоматически."
                     ) {
                         CardActivationScreen(
                             onBack = { navController.popBackStack() },
@@ -372,33 +384,20 @@ fun TerminalNavHost() {
                     }
                 }
                 composable("open-shift") {
-                    val context = LocalContext.current
-                    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                    val activeNetwork = cm.activeNetwork
-                    val caps = activeNetwork?.let { cm.getNetworkCapabilities(it) }
-                    val isOnline = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-                    if (terminalId == null) {
-                        RequireTerminalRegistration(
-                            isRegistered = false,
-                            onNavigateToCertificate = {
-                                navController.navigate("provisioning") {
-                                    popUpTo(0) { inclusive = true }
-                                }
-                            },
-                            title = "Терминал не зарегистрирован",
-                            message = "Для открытия смены необходимо зарегистрировать терминал.\n\nНажмите кнопку ниже, чтобы перейти к настройке сертификата и пройти регистрацию."
-                        ) {
-                            OpenShiftScreen(onConfirmed = { navController.popBackStack() })
-                        }
-                    } else if (!isOnline) {
-                        RequireTerminalRegistration(
-                            isRegistered = false,
-                            title = "Нет подключения к интернету",
-                            message = "Для открытия смены необходимо подключение к интернету.\n\nПроверьте сетевое соединение и повторите попытку."
-                        ) {
-                            OpenShiftScreen(onConfirmed = { navController.popBackStack() })
-                        }
-                    } else {
+                    // Зарегистрированный терминал открывает смену ОФЛАЙН (без Wi-Fi):
+                    // интернет нужен только для первичной регистрации и активации карт.
+                    // Накопленные события и дельту догонит NetworkMonitor/SyncWorker, когда
+                    // сеть появится.
+                    RequireTerminalRegistration(
+                        isRegistered = terminalId != null,
+                        onNavigateToCertificate = {
+                            navController.navigate("provisioning") {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        },
+                        title = "Терминал не зарегистрирован",
+                        message = "Для открытия смены необходимо зарегистрировать терминал.\n\nНажмите кнопку ниже, чтобы перейти к настройке сертификата и пройти регистрацию."
+                    ) {
                         OpenShiftScreen(onConfirmed = { navController.popBackStack() })
                     }
                 }
@@ -454,4 +453,36 @@ private fun DrawerItem(
             unselectedIconColor = OmegaColors.Ink
         )
     )
+}
+
+/**
+ * Реактивное состояние «есть интернет» (NET_CAPABILITY_INTERNET у активной сети).
+ * Используется для гейтов, которым сеть действительно нужна (активация карт);
+ * смена/маршрут/оплата работают офлайн.
+ */
+@Composable
+private fun rememberIsOnline(): Boolean {
+    val context = LocalContext.current
+    val cm = remember(context) {
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    }
+    fun now(): Boolean {
+        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+    val online = remember { mutableStateOf(now()) }
+    DisposableEffect(cm) {
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { online.value = now() }
+            override fun onLost(network: android.net.Network) { online.value = now() }
+            override fun onCapabilitiesChanged(
+                network: android.net.Network,
+                caps: NetworkCapabilities
+            ) { online.value = now() }
+        }
+        try { cm.registerDefaultNetworkCallback(cb) } catch (_: Exception) {}
+        online.value = now()
+        onDispose { try { cm.unregisterNetworkCallback(cb) } catch (_: Exception) {} }
+    }
+    return online.value
 }

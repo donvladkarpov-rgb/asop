@@ -846,6 +846,37 @@ Welcome показывает «Требуется настройка» → ре�
 повторным `up -d`. Если `crypto-service` стартовал раньше Kafka, его `CertCommandConsumer` сдаётся
 («Kafka not reachable … listener will not start») — нужен `restart crypto-service`.
 
+### Работа терминала без интернета (фикс 2026-12-15)
+
+Требование: зарегистрированный терминал работает **полностью офлайн** — загружается, открывает
+смену/маршрут, принимает MIFARE и банковские карты. Интернет обязателен только для первичной
+регистрации терминала и **активации карт** (там сервер подписывает identity).
+
+Что было не так: в `TerminalNavHost` маршрут `open-shift` проверял `NET_CAPABILITY_INTERNET` и
+показывал «Нет подключения к интернету» — после ребута без Wi-Fi смену нельзя было открыть.
+
+Теперь:
+
+- **`open-shift`** — гейт только по `terminalId != null` (регистрация), без проверки сети.
+  Зарегистрированный терминал открывает смену офлайн.
+- **`card-activation`** — гейт по `terminalId != null && online`, где `online` — реактивный
+  `rememberIsOnline()` (`ConnectivityManager.registerDefaultNetworkCallback` + `NET_CAPABILITY_INTERNET`).
+  Без сети экран показывает «Нет подключения к интернету / Активация карты возможна только при
+  подключении к интернету» и открывается сам, как только Wi-Fi появился. Дополнительно
+  `CardActivationViewModel.runActivation()` всё равно проверяет `hasNetwork()` перед sign/activate.
+- **`NetworkMonitor`** на `onAvailable` / `onCapabilitiesChanged(INTERNET)` (троттлинг 3 с)
+  догоняет сервер: `enqueueOneShotSync()` (отправка накопленных `pending_events`) +
+  `enqueueOneShotDelta(lastVersion = sync_meta.lastVersion)` — инкрементальная дельта, а не
+  полная (если watermark нет — сервер отдаст всё). Периодические цепочки WorkManager
+  (`SyncWorker`/`EventPollWorker`/`DeltaSyncWorker`/`WatermarkSyncWorker`) и `PendingEventPoller`
+  и так имеют `Constraints(NetworkType.CONNECTED)` — при появлении сети срабатывают сами.
+- **Главный экран офлайн**: `loadTerminal()` при недоступном сервере оставляет `UiState.Error`,
+  а карточка «Терминал» показывает кэш из `SyncPreferences`/`reference_rows` (регион, перевозчик,
+  серийный, инвентарный номер из `terminal_number`) + серую пометку «Нет связи с сервером —
+  работаем с локальными данными» вместо красной ошибки.
+- Банковская оплата (`PaymentHandoff`) — локальный контур (broadcast + `127.0.0.1:8790`
+  app-payment), сеть не требуется.
+
 ## Терминальные профили (промпт 021)
 
 Конфигурируемые интервалы Android-воркеров через справочник `ASOP_TERMINAL_PROFILES`, доставляемый дельтой/полной выкачкой (как `asop_keys`/`audit_services`).
