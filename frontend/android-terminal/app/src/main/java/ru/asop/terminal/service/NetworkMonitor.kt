@@ -13,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import ru.asop.terminal.db.SyncPreferences
+import ru.asop.terminal.db.dao.PendingEventDao
 import ru.asop.terminal.db.dao.SyncMetaDao
 import ru.asop.terminal.worker.WorkScheduler
 import javax.inject.Inject
@@ -32,7 +33,8 @@ class NetworkMonitor @Inject constructor(
     @ApplicationContext private val context: Context,
     private val workScheduler: WorkScheduler,
     private val syncPreferences: SyncPreferences,
-    private val syncMetaDao: SyncMetaDao
+    private val syncMetaDao: SyncMetaDao,
+    private val pendingEventDao: PendingEventDao
 ) {
     companion object {
         private const val TAG = "NetworkMonitor"
@@ -71,15 +73,30 @@ class NetworkMonitor @Inject constructor(
         }
     }
 
-    /** Догоняем сервер: отправка очереди + инкрементальная дельта (с троттлингом). */
+    /**
+     * Догоняем сервер при появлении интернета:
+     *  1. реанимация FAILED → PENDING (retry_count = 0) — вся работа, накопленная
+     *     за офлайн (в т.ч. «сгоревшая» по лимиту попыток), уходит на сервер;
+     *  2. one-shot SyncWorker — отправка очереди;
+     *  3. инкрементальная дельта с текущего watermark (`sync_meta.lastVersion`).
+     */
     private fun triggerCatchUp() {
         val now = System.currentTimeMillis()
         if (now - lastTriggerAt < TRIGGER_THROTTLE_MS) return
         lastTriggerAt = now
 
-        workScheduler.enqueueOneShotSync()
-
         scope.launch {
+            try {
+                val revived = pendingEventDao.reviveFailed()
+                if (revived > 0) {
+                    Log.i(TAG, "Revived $revived FAILED events → PENDING (retry_count=0)")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Revive FAILED failed: ${e.message}")
+            }
+
+            workScheduler.enqueueOneShotSync()
+
             try {
                 val terminalId = syncPreferences.terminalId.first()
                 if (terminalId.isNullOrBlank()) return@launch

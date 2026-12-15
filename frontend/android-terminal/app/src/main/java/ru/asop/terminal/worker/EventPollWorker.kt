@@ -99,6 +99,10 @@ class EventPollWorker @AssistedInject constructor(
                             pendingEventDao.incrementPollRetry(event.id)
                         }
                     }
+                } catch (e: java.io.IOException) {
+                    // Обрыв сети при опросе — не сжигаем попытки: событие останется SENDING
+                    // и дождётся следующего цикла/появления сети.
+                    Log.w(TAG, "Network error polling event $eventId: ${e.message}, will retry")
                 } catch (e: Exception) {
                     pendingEventDao.incrementPollRetry(event.id)
                     Log.e(TAG, "Error polling event $eventId", e)

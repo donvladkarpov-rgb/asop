@@ -262,17 +262,19 @@ _См. также `infrastructure/docker/todo.md` — задачи по Docker �
 
 Дыры, которые надо закрыть (НЕ реализовано — ждёт решения):
 
-- [ ] **`MAX_RETRIES = 5` в `SyncWorker` рубит события навсегда.** `retry_count` растёт и на
-      сетевой ошибке (`releaseClaim`), и на `reclaimStale` (процесс убили mid-send). Если
-      Wi-Fi подключён, но сервер недоступен (нет интернета / gateway лежит / VPN), constraint
-      выполнен → 5 попыток за секунды → `FAILED`, и восстановления `FAILED → PENDING` нет ни
-      в одном воркере. Реальная фактура: в БД терминала накапливалось **23 569 FAILED**.
-      План: в `catch` различать `IOException`/timeout (не инкрементить `retry_count`,
-      `releaseClaim` без счётчика) и HTTP-ответы сервера; лимит 5 оставить только для
-      реальных отказов; добавить экспоненциальный backoff.
-- [ ] **Нет реанимации FAILED.** Нужно `UPDATE pending_events SET status='PENDING', retry_count=0
-      WHERE status='FAILED'` при восстановлении сети (`NetworkMonitor`) + кнопка
-      «Повторить отправку» в меню терминала.
+- [x] **Сетевые ошибки больше не сжигают попытки (2026-12-15).** `SyncWorker`: IOException /
+      timeout / 5xx / 408 / 429 → `releaseClaimNoRetry` без инкремента `retry_count`; 4xx (кроме
+      408/429) → `ServerRejectedException` → сразу `FAILED` (и очередь не блокируется —
+      `continue`); битый payload → `FAILED`. `EventPollWorker`: `IOException` при опросе не
+      инкрементит; `reclaimStale` не инкрементит. Проверено: при выключенном gateway события
+      остаются `PENDING` с `retry_count=0`.
+- [x] **Реанимация FAILED при появлении сети.** `NetworkMonitor.triggerCatchUp()` →
+      `PendingEventDao.reviveFailed()` (`FAILED → PENDING`, `retry_count=0`, `error_message=NULL`,
+      `gateway_event_id=NULL`) + `enqueueOneShotSync()` + инкрементальная дельта. Проверено на
+      терминале: 483 события (18 PENDING + 465 FAILED) ушли после включения Wi-Fi, 401 доставлено
+      (`SENT` 70 → 471); остались 82 `FAILED` — серверные 422 по FK `ASOP_TRANSACTION_CARDS`
+      (карты из старой БД; при каждом появлении сети ретраятся и уйдут после починки данных).
+- [ ] **Кнопка «Повторить отправку» в меню** — не делали (реанимация автоматическая).
 - [ ] **Нет чанков/батча для событий.** `SyncWorker.sendEvent` шлёт **один HTTP-запрос на
       событие**, в порядке `seq ASC` (`/sync/transactions`, `/sync/sessions/open|close`,
       `/sync/fiscal/receipts`, ...). Чанки есть только у справочников (дельта/ZIP). Для

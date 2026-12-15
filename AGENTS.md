@@ -814,9 +814,15 @@ px/2 из макета. Реальное устройство рапортует
 `make_video.py` / `make_loop.py` / `make_pptx.py`, ассеты (кадры макета + реальные скриншоты F20).
 Сборка: `python3 make_pptx.py`, `python3 make_video.py`.
 
-**Известный техдолг по офлайн-очереди** (не исправлено, см. `doc/todo.md` раздел 17):
-`SyncWorker.MAX_RETRIES = 5` рубит события в `FAILED` при «сети нет, но Wi-Fi подключён»,
-нет реанимации `FAILED → PENDING`, нет батч-эндпоинта и purge.
+**Офлайн-очередь: доставка (фикс 2026-12-15, §17):**
+`SyncWorker` больше не сжигает `retry_count` на сетевых/временных ошибках
+(`releaseClaimNoRetry`, 4xx кроме 408/429 → `ServerRejectedException` → сразу `FAILED`,
+5xx/таймаут/IOException → без счётчика); `EventPollWorker` не инкрементит счётчик на `IOException`;
+`reclaimStale` не инкрементит; при появлении сети `NetworkMonitor` делает
+`reviveFailed()` (`FAILED → PENDING`, `retry_count=0`, чистит `gateway_event_id`) и запускает
+sync + дельту. Осталось (см. `doc/todo.md` §17): батч-эндпоинт и purge. Серверные 422 по FK
+(карта отсутствует в `ASOP_CARDS`) — не проблема очереди: событие ретраится при каждом появлении
+сети, уйдёт после починки данных на сервере.
 
 ### Регистрация терминала и офлайн (фикс 2026-12-13)
 

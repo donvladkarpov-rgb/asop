@@ -59,8 +59,27 @@ interface PendingEventDao {
         sending: String = PendingEventEntity.STATUS_SENDING
     ): Int
 
+    /**
+     * Откат claim'а БЕЗ увеличения retry_count — для сетевых/временных ошибок
+     * (офлайн, таймаут, 5xx). Иначе при «сети нет, но Wi-Fi подключён» попытки
+     * сгорают за секунды и событие навсегда уходит в FAILED (см. §17).
+     */
+    @Query("UPDATE pending_events SET status = :pending, sent_at = NULL WHERE id = :id AND status = :sending AND gateway_event_id IS NULL")
+    suspend fun releaseClaimNoRetry(
+        id: String,
+        pending: String = PendingEventEntity.STATUS_PENDING,
+        sending: String = PendingEventEntity.STATUS_SENDING
+    ): Int
+
+    /**
+     * Реанимация очереди при появлении сети: FAILED → PENDING с обнулением счётчика попыток.
+     * Вся работа, накопленная за офлайн, должна уйти на сервер, как только сеть появилась.
+     */
+    @Query("UPDATE pending_events SET status = 'PENDING', retry_count = 0, error_message = NULL, sent_at = NULL, gateway_event_id = NULL WHERE status = 'FAILED'")
+    suspend fun reviveFailed(): Int
+
     /** Crash-recovery: claim без ответа сервера (процесс убит между claim и markSending). */
-    @Query("UPDATE pending_events SET status = :pending, retry_count = retry_count + 1 WHERE status = :sending AND gateway_event_id IS NULL AND sent_at < :before")
+    @Query("UPDATE pending_events SET status = :pending WHERE status = :sending AND gateway_event_id IS NULL AND sent_at < :before")
     suspend fun reclaimStale(
         before: Long,
         pending: String = PendingEventEntity.STATUS_PENDING,
